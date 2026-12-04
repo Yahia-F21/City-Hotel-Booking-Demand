@@ -1,18 +1,22 @@
+from pathlib import Path
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_CSV = PROJECT_ROOT / "src" / "data" / "H2.csv"
+OUTPUT_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Clustering data"
+
 RANDOM_STATE = 42
 DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
 
-df = pd.read_csv("H2.csv")
+df = pd.read_csv(INPUT_CSV)
 
 # ----------------------------------------------------------
 # Cleaning
@@ -42,7 +46,6 @@ df = df.copy().reset_index(drop=True)
 df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 df["TotalGuests"] = df["Adults"] + df["Children"] + df["Babies"]
 df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
-df["RoomChanged"] = (df["ReservedRoomType"] != df["AssignedRoomType"]).astype(int)
 df["HasAgent"] = df["Agent"].notna().astype(int)
 df["HasCompany"] = df["Company"].notna().astype(int)
 df["HasPrevCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
@@ -58,15 +61,14 @@ df["MonthSin"] = np.sin(2 * np.pi * month_num / 12)
 df["MonthCos"] = np.cos(2 * np.pi * month_num / 12)
 
 # tame the long right tails
-df["Babies"] = df["Babies"].clip(upper=2)
-for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled",
-          "BookingChanges", "DaysInWaitingList"]:
+for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"]:
     df[c] = np.log1p(df[c])
 
 # ----------------------------------------------------------
 # Feature lists
 # ----------------------------------------------------------
 BASE_NUM = ["LeadTime", "ArrivalDateYear", "MonthSin", "MonthCos",
+            "StaysInWeekendNights", "StaysInWeekNights",
             "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
             "PreviousCancellations", "PreviousBookingsNotCanceled",
             "HasPrevCancellation", "RequiredCarParkingSpaces",
@@ -106,5 +108,6 @@ if __name__ == "__main__":
     print("rows after cleaning:", len(df))
     print("Clustering:", X_cluster.shape)
 
-    X_cluster.to_csv(r"output data\Clustering data\Clustering data.csv", index=False)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    X_cluster.to_csv(OUTPUT_DIR / "Clustering data.csv", index=False)
    
