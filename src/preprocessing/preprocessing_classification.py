@@ -1,3 +1,4 @@
+from pathlib import Path
 import warnings
 
 import numpy as np
@@ -10,14 +11,18 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_CSV = PROJECT_ROOT / "src" / "data" / "H2.csv"
+OUTPUT_ROOT = PROJECT_ROOT / "src" / "data" / "output data" / "Classification data"
+
 RANDOM_STATE = 42
 DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
 USE_PCA = False          # reduce the encoded data with PCA (fitted on train only)
-USE_LDA = False          # reduce the encoded data with LDA (fitted on train only; 1 component for a binary target)
+USE_LDA = True          # reduce the encoded data with LDA (fitted on train only; 1 component for a binary target)
 VAL_SIZE = 0.15
 TEST_SIZE = 0.15
 
-df = pd.read_csv("H2.csv")
+df = pd.read_csv(INPUT_CSV)
 
 # ----------------------------------------------------------
 # Cleaning
@@ -48,7 +53,6 @@ df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 df["TotalGuests"] = df["Adults"] + df["Children"] + df["Babies"]
 df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
 df["EstTotalPrice"] = df["ADR"] * df["TotalNights"]
-df["RoomChanged"] = (df["ReservedRoomType"] != df["AssignedRoomType"]).astype(int)
 df["HasAgent"] = df["Agent"].notna().astype(int)
 df["HasCompany"] = df["Company"].notna().astype(int)
 df["HasPrevCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
@@ -64,15 +68,14 @@ df["MonthSin"] = np.sin(2 * np.pi * month_num / 12)
 df["MonthCos"] = np.cos(2 * np.pi * month_num / 12)
 
 # tame the long right tails
-df["Babies"] = df["Babies"].clip(upper=2)
-for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled",
-          "BookingChanges", "DaysInWaitingList"]:
+for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"]:
     df[c] = np.log1p(df[c])
 
 # ----------------------------------------------------------
 # Feature lists
 # ----------------------------------------------------------
 BASE_NUM = ["LeadTime", "ArrivalDateYear", "MonthSin", "MonthCos",
+            "StaysInWeekendNights", "StaysInWeekNights",
             "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
             "PreviousCancellations", "PreviousBookingsNotCanceled",
             "HasPrevCancellation", "RequiredCarParkingSpaces",
@@ -149,13 +152,16 @@ if __name__ == "__main__":
     print("Classification X (train/val/test):", X_class_tr.shape, X_class_va.shape, X_class_te.shape)
     print("Classification y (train/val/test):", y_class_tr.shape, y_class_va.shape, y_class_te.shape)
 
+    variant = "PCA" if USE_PCA else ("LDA" if USE_LDA else "original")
+    output_dir = OUTPUT_ROOT / f"{variant} data"
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    X_class_tr.to_csv(r"output data\Classification data\Classification train data.csv", index=False)
-    y_class_tr.to_csv(r"output data\Classification data\Classification train result.csv", index=False)
+    X_class_tr.to_csv(output_dir / f"Classification train data {variant}.csv", index=False)
+    y_class_tr.to_csv(output_dir / f"Classification train result {variant}.csv", index=False)
 
-    X_class_va.to_csv(r"output data\Classification data\Classification validation data.csv", index=False)
-    y_class_va.to_csv(r"output data\Classification data\Classification validation result.csv", index=False)
+    X_class_va.to_csv(output_dir / f"Classification validation data {variant}.csv", index=False)
+    y_class_va.to_csv(output_dir / f"Classification validation result {variant}.csv", index=False)
 
-    X_class_te.to_csv(r"output data\Classification data\Classification test data.csv", index=False)
-    y_class_te.to_csv(r"output data\Classification data\Classification test result.csv", index=False)
+    X_class_te.to_csv(output_dir / f"Classification test data {variant}.csv", index=False)
+    y_class_te.to_csv(output_dir / f"Classification test result {variant}.csv", index=False)
 
