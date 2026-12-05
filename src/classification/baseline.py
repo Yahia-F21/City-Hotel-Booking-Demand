@@ -16,7 +16,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CLASSIFICATION_DATA_DIR = Path(__file__).resolve().parent / "Classification data"
+# Which preprocessing variant to read: "original" (full feature set), "PCA" or "LDA".
+# Must match USE_PCA / USE_LDA in src/preprocessing/preprocessing_classification.py.
+CLASSIFICATION_VARIANT = "original"
+CLASSIFICATION_DATA_DIR = (
+    PROJECT_ROOT / "src" / "data" / "output data" / "Classification data" / f"{CLASSIFICATION_VARIANT} data"
+)
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
 OUTPUT_PATH = OUTPUT_DIR / "classification_baseline_results.csv"
 CONFUSION_MATRIX_PATH = OUTPUT_DIR / "confusion_matrix.png"
@@ -148,10 +153,10 @@ def save_confusion_matrix(y_true: pd.Series, y_pred: np.ndarray) -> None:
 
 def main() -> None:
     """Fit a model selected by validation and evaluate it once on the hold-out test set."""
-    X_train = load_features(CLASSIFICATION_DATA_DIR / "Classification train data.csv")
-    X_test = load_features(CLASSIFICATION_DATA_DIR / "Classification test data.csv")
-    y_train = load_target(CLASSIFICATION_DATA_DIR / "Classification train result.csv")
-    y_test = load_target(CLASSIFICATION_DATA_DIR / "Classification test result.csv")
+    X_train = load_features(CLASSIFICATION_DATA_DIR / f"Classification train data {CLASSIFICATION_VARIANT}.csv")
+    X_test = load_features(CLASSIFICATION_DATA_DIR / f"Classification test data {CLASSIFICATION_VARIANT}.csv")
+    y_train = load_target(CLASSIFICATION_DATA_DIR / f"Classification train result {CLASSIFICATION_VARIANT}.csv")
+    y_test = load_target(CLASSIFICATION_DATA_DIR / f"Classification test result {CLASSIFICATION_VARIANT}.csv")
 
     if list(X_train.columns) != list(X_test.columns):
         raise ValueError("Training and test feature columns do not match.")
