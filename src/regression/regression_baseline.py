@@ -14,7 +14,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-REGRESSION_DATA_DIR = Path(__file__).resolve().parent / "Regression data"
+REGRESSION_DATA_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Regression data"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "regression_baseline_results.csv"
 RANDOM_STATE = 42
 TARGET = "ADR"
