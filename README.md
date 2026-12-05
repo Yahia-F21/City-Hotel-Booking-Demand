@@ -22,11 +22,10 @@ City-Hotel-Booking-Demand/
 ├── config.yaml
 ├── requirements.txt
 ├── .gitignore
-├── data/
-│   └── H2.csv
 ├── src/
 │   ├── __init__.py
 │   ├── data/
+│   │   ├── H2.csv
 │   │   └── __init__.py
 │   ├── preprocessing/
 │   │   └── __init__.py
@@ -61,10 +60,10 @@ City-Hotel-Booking-Demand/
 pip install -r requirements.txt
 ```
 
-3. Place the hotel dataset in the `data/` folder as:
+3. Place the hotel dataset in the `src/data/` folder as:
 
 ```text
-data/H2.csv
+src/data/H2.csv
 ```
 
 ## Running the project
@@ -80,7 +79,7 @@ This entry file is the main project launcher and can later be extended to call t
 ## Planned workflow
 
 ### 1. Data loading
-- Load the dataset from `data/H2.csv`
+- Load the dataset from `src/data/H2.csv`
 - Check column names and data types
 - Validate the schema before modeling
 
