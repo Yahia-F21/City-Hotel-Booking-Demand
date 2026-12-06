@@ -1,14 +1,17 @@
+from pathlib import Path
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
+<<<<<<< HEAD:src/preprocessing/preprocessing_data.py
 RANDOM_STATE = 42
 <<<<<<< Updated upstream:src/preprocessing/preprocessing_data.py
 DROP_DUPLICATES = True   # your current choice; True removes ~1/3 of the rows (exact duplicates)
@@ -20,8 +23,20 @@ USE_LDA = False          # reduce the encoded data with LDA (fitted on train onl
 VAL_SIZE = 0.15
 TEST_SIZE = 0.15
 >>>>>>> Stashed changes:src/preprocessing/preprocessing_classification.py
+=======
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_CSV = PROJECT_ROOT / "src" / "data" / "H2.csv"
+OUTPUT_ROOT = PROJECT_ROOT / "src" / "data" / "output data" / "Classification data"
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c:src/preprocessing/preprocessing_classification.py
 
-df = pd.read_csv("H2.csv")
+RANDOM_STATE = 42
+DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
+USE_PCA = False          # reduce the encoded data with PCA (fitted on train only)
+USE_LDA = True          # reduce the encoded data with LDA (fitted on train only; 1 component for a binary target)
+VAL_SIZE = 0.15
+TEST_SIZE = 0.15
+
+df = pd.read_csv(INPUT_CSV)
 
 # ----------------------------------------------------------
 # Cleaning
@@ -52,7 +67,6 @@ df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 df["TotalGuests"] = df["Adults"] + df["Children"] + df["Babies"]
 df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
 df["EstTotalPrice"] = df["ADR"] * df["TotalNights"]
-df["RoomChanged"] = (df["ReservedRoomType"] != df["AssignedRoomType"]).astype(int)
 df["HasAgent"] = df["Agent"].notna().astype(int)
 df["HasCompany"] = df["Company"].notna().astype(int)
 df["HasPrevCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
@@ -68,15 +82,14 @@ df["MonthSin"] = np.sin(2 * np.pi * month_num / 12)
 df["MonthCos"] = np.cos(2 * np.pi * month_num / 12)
 
 # tame the long right tails
-df["Babies"] = df["Babies"].clip(upper=2)
-for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled",
-          "BookingChanges", "DaysInWaitingList"]:
+for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"]:
     df[c] = np.log1p(df[c])
 
 # ----------------------------------------------------------
 # Feature lists
 # ----------------------------------------------------------
 BASE_NUM = ["LeadTime", "ArrivalDateYear", "MonthSin", "MonthCos",
+            "StaysInWeekendNights", "StaysInWeekNights",
             "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
             "PreviousCancellations", "PreviousBookingsNotCanceled",
             "HasPrevCancellation", "RequiredCarParkingSpaces",
@@ -98,73 +111,78 @@ def make_preprocessor(num_cols, cat_cols=CAT_COLS):
         verbose_feature_names_out=False)
 
 
-def prepare(preprocessor, X_tr, X_te, pca=False):
-    """Learn scaling/encoding from the TRAIN rows only, apply to train and test.
-    This only prepares the data; no model is trained."""
+
+def split_3way(X, y=None, stratify=False):
+    """70% train / 15% validation / 15% test (optionally stratified on y)."""
+    strat = y if stratify else None
+    X_tr, X_tmp, y_tr, y_tmp = train_test_split(
+        X, y, test_size=VAL_SIZE + TEST_SIZE, stratify=strat, random_state=RANDOM_STATE)
+    strat = y_tmp if stratify else None
+    X_va, X_te, y_va, y_te = train_test_split(
+        X_tmp, y_tmp, test_size=TEST_SIZE / (VAL_SIZE + TEST_SIZE),
+        stratify=strat, random_state=RANDOM_STATE)
+    return X_tr, X_va, X_te, y_tr, y_va, y_te
+
+
+def prepare(preprocessor, X_tr, X_va, X_te, y_tr=None, pca=False, lda=False):
+    """Learn scaling/encoding (and PCA or LDA) from the TRAIN rows only,
+    apply to train, validation and test. This only prepares the data; no model is trained."""
+    assert not (pca and lda), "Enable only one of USE_PCA / USE_LDA"
     A = preprocessor.fit_transform(X_tr)
-    B = preprocessor.transform(X_te)
+    B = preprocessor.transform(X_va)
+    C = preprocessor.transform(X_te)
     cols = list(preprocessor.get_feature_names_out())
     if pca:
         p = PCA(n_components=0.90, random_state=RANDOM_STATE).fit(A)
-        A, B = p.transform(A), p.transform(B)
+        A, B, C = p.transform(A), p.transform(B), p.transform(C)
         cols = [f"PC{i + 1}" for i in range(A.shape[1])]
+    elif lda:
+        l = LinearDiscriminantAnalysis(n_components=1).fit(A, y_tr)
+        A, B, C = l.transform(A), l.transform(B), l.transform(C)
+        cols = [f"LD{i + 1}" for i in range(A.shape[1])]
     return (pd.DataFrame(A, columns=cols, index=X_tr.index),
-            pd.DataFrame(B, columns=cols, index=X_te.index))
+            pd.DataFrame(B, columns=cols, index=X_va.index),
+            pd.DataFrame(C, columns=cols, index=X_te.index))
 
 
 # ----------------------------------------------------------
 # Classification: IsCanceled
 # ----------------------------------------------------------
+# IsCanceled is the target only; it is not used in any feature.
 # ADR and EstTotalPrice are known at booking time, so they are valid features here
 cls_num = BASE_NUM + ["ADR", "EstTotalPrice"]
 X = df[cls_num + CAT_COLS]
 y = df["IsCanceled"]
-X_tr, X_te, y_class_tr, y_class_te = train_test_split(
-    X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE)
-X_class_tr, X_class_te = prepare(make_preprocessor(cls_num), X_tr, X_te)
+X_tr, X_va, X_te, y_class_tr, y_class_va, y_class_te = split_3way(X, y, stratify=True)
+X_class_tr, X_class_va, X_class_te = prepare(
+    make_preprocessor(cls_num), X_tr, X_va, X_te, y_tr=y_class_tr,
+    pca=USE_PCA, lda=USE_LDA)
 
 # ----------------------------------------------------------
-# Regression: ADR
-# ----------------------------------------------------------
-# ADR == 0 rows are mostly complimentary stays; no ADR / EstTotalPrice in the features.
-# IsCanceled is kept as a feature here (remove it if the model must work at booking time).
-df_reg = df[df["ADR"] > 0]
-reg_num = BASE_NUM + ["IsCanceled"]
-X = df_reg[reg_num + CAT_COLS]
-y = df_reg["ADR"]
-X_tr, X_te, y_reg_tr, y_reg_te = train_test_split(
-    X, y, test_size=0.2, random_state=RANDOM_STATE)
-X_reg_tr, X_reg_te = prepare(make_preprocessor(reg_num), X_tr, X_te)
-
-# ----------------------------------------------------------
-# Clustering: no target, no ADR-derived columns
-# ----------------------------------------------------------
-X = df[BASE_NUM + CAT_COLS]
-X_tr, X_te = train_test_split(X, test_size=0.2, random_state=RANDOM_STATE)
-X_cluster_tr, X_cluster_te = prepare(make_preprocessor(BASE_NUM), X_tr, X_te, pca=CLUSTER_PCA)
-
-# ----------------------------------------------------------
-# Output: only the train / test data
+# Output: only the train / validation / test data
 # ----------------------------------------------------------
 if __name__ == "__main__":
     print("rows after cleaning:", len(df))
-    print("Classification:", X_class_tr.shape, X_class_te.shape,
-          y_class_tr.shape, y_class_te.shape)
-    print("Regression:    ", X_reg_tr.shape, X_reg_te.shape,
-          y_reg_tr.shape, y_reg_te.shape)
-    print("Clustering:    ", X_cluster_tr.shape, X_cluster_te.shape)
-    
-    # X_class_tr.to_csv(r"output data unduplicated\Classification data\Classification train data.csv", index=False)
-    # y_class_tr.to_csv(r"output data unduplicated\Classification data\Classification train result.csv", index=False)
+    print("Classification X (train/val/test):", X_class_tr.shape, X_class_va.shape, X_class_te.shape)
+    print("Classification y (train/val/test):", y_class_tr.shape, y_class_va.shape, y_class_te.shape)
 
+<<<<<<< HEAD:src/preprocessing/preprocessing_data.py
 <<<<<<< Updated upstream:src/preprocessing/preprocessing_data.py
     # X_class_te.to_csv(r"output data unduplicated\Classification data\Classification test data.csv", index=False)
     # y_class_te.to_csv(r"output data unduplicated\Classification data\Classification test result.csv", index=False)
+=======
+    variant = "PCA" if USE_PCA else ("LDA" if USE_LDA else "original")
+    output_dir = OUTPUT_ROOT / f"{variant} data"
+    output_dir.mkdir(parents=True, exist_ok=True)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c:src/preprocessing/preprocessing_classification.py
 
+    X_class_tr.to_csv(output_dir / f"Classification train data {variant}.csv", index=False)
+    y_class_tr.to_csv(output_dir / f"Classification train result {variant}.csv", index=False)
 
-    # X_reg_tr.to_csv(r"output data unduplicated\Regression data\Regression train data.csv", index=False)
-    # y_reg_tr.to_csv(r"output data unduplicated\Regression data\Regression train result.csv", index=False)
+    X_class_va.to_csv(output_dir / f"Classification validation data {variant}.csv", index=False)
+    y_class_va.to_csv(output_dir / f"Classification validation result {variant}.csv", index=False)
 
+<<<<<<< HEAD:src/preprocessing/preprocessing_data.py
     # X_reg_te.to_csv(r"output data unduplicated\Regression data\Regression test data.csv", index=False)
     # y_reg_te.to_csv(r"output data unduplicated\Regression data\Regression test result.csv", index=False)
 =======
@@ -178,7 +196,8 @@ if __name__ == "__main__":
     X_class_te.to_csv(r"output data\Classification data\Classification test data.csv", index=False)
     y_class_te.to_csv(r"output data\Classification data\Classification test result.csv", index=False)
 >>>>>>> Stashed changes:src/preprocessing/preprocessing_classification.py
+=======
+    X_class_te.to_csv(output_dir / f"Classification test data {variant}.csv", index=False)
+    y_class_te.to_csv(output_dir / f"Classification test result {variant}.csv", index=False)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c:src/preprocessing/preprocessing_classification.py
 
-    
-    # X_cluster_tr.to_csv(r"output data unduplicated\Clustering data\Clustering train data.csv", index=False)
-    # X_cluster_te.to_csv(r"output data unduplicated\Clustering data\Clustering test data.csv", index=False)

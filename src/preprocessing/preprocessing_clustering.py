@@ -1,18 +1,36 @@
+<<<<<<< HEAD
+=======
+from pathlib import Path
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
+<<<<<<< HEAD
 from sklearn.model_selection import train_test_split
+=======
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
+<<<<<<< HEAD
 RANDOM_STATE = 42
 DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
 
 df = pd.read_csv("H2.csv")
+=======
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_CSV = PROJECT_ROOT / "src" / "data" / "H2.csv"
+OUTPUT_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Clustering data"
+
+RANDOM_STATE = 42
+DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
+
+df = pd.read_csv(INPUT_CSV)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 
 # ----------------------------------------------------------
 # Cleaning
@@ -42,7 +60,10 @@ df = df.copy().reset_index(drop=True)
 df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
 df["TotalGuests"] = df["Adults"] + df["Children"] + df["Babies"]
 df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
+<<<<<<< HEAD
 df["RoomChanged"] = (df["ReservedRoomType"] != df["AssignedRoomType"]).astype(int)
+=======
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 df["HasAgent"] = df["Agent"].notna().astype(int)
 df["HasCompany"] = df["Company"].notna().astype(int)
 df["HasPrevCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
@@ -58,15 +79,23 @@ df["MonthSin"] = np.sin(2 * np.pi * month_num / 12)
 df["MonthCos"] = np.cos(2 * np.pi * month_num / 12)
 
 # tame the long right tails
+<<<<<<< HEAD
 df["Babies"] = df["Babies"].clip(upper=2)
 for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled",
           "BookingChanges", "DaysInWaitingList"]:
+=======
+for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"]:
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
     df[c] = np.log1p(df[c])
 
 # ----------------------------------------------------------
 # Feature lists
 # ----------------------------------------------------------
 BASE_NUM = ["LeadTime", "ArrivalDateYear", "MonthSin", "MonthCos",
+<<<<<<< HEAD
+=======
+            "StaysInWeekendNights", "StaysInWeekNights",
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
             "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
             "PreviousCancellations", "PreviousBookingsNotCanceled",
             "HasPrevCancellation", "RequiredCarParkingSpaces",
@@ -106,5 +135,10 @@ if __name__ == "__main__":
     print("rows after cleaning:", len(df))
     print("Clustering:", X_cluster.shape)
 
+<<<<<<< HEAD
     X_cluster.to_csv(r"output data\Clustering data\Clustering data.csv", index=False)
+=======
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    X_cluster.to_csv(OUTPUT_DIR / "Clustering data.csv", index=False)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
    

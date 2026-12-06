@@ -1,20 +1,38 @@
+<<<<<<< HEAD
+=======
+from pathlib import Path
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+<<<<<<< HEAD
 from sklearn.decomposition import PCA
+=======
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
+<<<<<<< HEAD
+=======
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+INPUT_CSV = PROJECT_ROOT / "src" / "data" / "H2.csv"
+OUTPUT_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Regression data"
+
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 RANDOM_STATE = 42
 DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
 VAL_SIZE = 0.15
 TEST_SIZE = 0.15
 
+<<<<<<< HEAD
 df = pd.read_csv("H2.csv")
+=======
+df = pd.read_csv(INPUT_CSV)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 
 # ----------------------------------------------------------
 # Cleaning
@@ -24,7 +42,10 @@ for c in df.columns:
     if not pd.api.types.is_numeric_dtype(df[c]):
         df[c] = df[c].str.strip()
 
+<<<<<<< HEAD
 df["Company"] = df["Company"].transform(lambda x: np.nan if x == "NULL" else x)
+=======
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 df["Agent"] = df["Agent"].transform(lambda x: np.nan if x == "NULL" else x)
 
 df["Children"] = df["Children"].fillna(0)
@@ -39,6 +60,7 @@ df = df[(df["StaysInWeekendNights"] + df["StaysInWeekNights"]) > 0]   # zero nig
 df = df.copy().reset_index(drop=True)
 
 # ----------------------------------------------------------
+<<<<<<< HEAD
 # Feature engineering
 # ----------------------------------------------------------
 df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
@@ -47,11 +69,46 @@ df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
 df["RoomChanged"] = (df["ReservedRoomType"] != df["AssignedRoomType"]).astype(int)
 df["HasAgent"] = df["Agent"].notna().astype(int)
 df["HasCompany"] = df["Company"].notna().astype(int)
+=======
+# Feature engineering (booking-creation features only)
+# ----------------------------------------------------------
+arrival_dt = pd.to_datetime(
+    df["ArrivalDateYear"].astype(str)
+    + "-"
+    + df["ArrivalDateMonth"]
+    + "-"
+    + df["ArrivalDateDayOfMonth"].astype(str),
+    format="%Y-%B-%d",
+)
+df["date"] = (arrival_dt - arrival_dt.min()).dt.days + 1
+
+# Drop raw/other date columns, Company, and post-booking leakage columns
+DROP_COLS = [
+    "ArrivalDateYear",
+    "ArrivalDateMonth",
+    "ArrivalDateWeekNumber",
+    "ArrivalDateDayOfMonth",
+    "ReservationStatusDate",
+    "Company",
+    "IsCanceled",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+    "ReservationStatus",
+]
+df = df.drop(columns=[c for c in DROP_COLS if c in df.columns])
+
+df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
+df["TotalGuests"] = df["Adults"] + df["Children"] + df["Babies"]
+df["HasKids"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
+df["HasAgent"] = df["Agent"].notna().astype(int)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 df["HasPrevCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
 
 # missing agent becomes its own category (must come AFTER HasAgent is computed)
 df["Agent"] = df["Agent"].fillna("none").astype(str)
 
+<<<<<<< HEAD
 # month as a cycle, so December is next to January
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
@@ -63,16 +120,29 @@ df["MonthCos"] = np.cos(2 * np.pi * month_num / 12)
 df["Babies"] = df["Babies"].clip(upper=2)
 for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled",
           "BookingChanges", "DaysInWaitingList"]:
+=======
+# tame the long right tails (booking-time counts only)
+for c in ["LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"]:
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
     df[c] = np.log1p(df[c])
 
 # ----------------------------------------------------------
 # Feature lists
 # ----------------------------------------------------------
+<<<<<<< HEAD
 BASE_NUM = ["LeadTime", "ArrivalDateYear", "MonthSin", "MonthCos",
             "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
             "PreviousCancellations", "PreviousBookingsNotCanceled",
             "HasPrevCancellation", "RequiredCarParkingSpaces",
             "TotalOfSpecialRequests", "HasAgent", "HasCompany"]
+=======
+BASE_NUM = ["LeadTime", "date",
+            "StaysInWeekendNights", "StaysInWeekNights",
+            "TotalNights", "TotalGuests", "HasKids", "IsRepeatedGuest",
+            "PreviousCancellations", "PreviousBookingsNotCanceled",
+            "HasPrevCancellation", "RequiredCarParkingSpaces",
+            "TotalOfSpecialRequests", "HasAgent"]
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
 
 CAT_COLS = ["Meal", "MarketSegment", "DistributionChannel", "DepositType",
             "CustomerType", "ReservedRoomType", "Country", "Agent"]
@@ -135,6 +205,7 @@ if __name__ == "__main__":
     print("Regression X (train/val/test):", X_reg_tr.shape, X_reg_va.shape, X_reg_te.shape)
     print("Regression y (train/val/test):", y_reg_tr.shape, y_reg_va.shape, y_reg_te.shape)
 
+<<<<<<< HEAD
     X_reg_tr.to_csv(r"output data\Regression data\Regression train data.csv", index=False)
     y_reg_tr.to_csv(r"output data\Regression data\Regression train result.csv", index=False)
 
@@ -144,3 +215,14 @@ if __name__ == "__main__":
 
     X_reg_te.to_csv(r"output data\Regression data\Regression test data.csv", index=False)
     y_reg_te.to_csv(r"output data\Regression data\Regression test result.csv", index=False)
+=======
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    X_reg_tr.to_csv(OUTPUT_DIR / "Regression train data.csv", index=False)
+    y_reg_tr.to_csv(OUTPUT_DIR / "Regression train result.csv", index=False)
+
+    X_reg_va.to_csv(OUTPUT_DIR / "Regression validation data.csv", index=False)
+    y_reg_va.to_csv(OUTPUT_DIR / "Regression validation result.csv", index=False)
+
+    X_reg_te.to_csv(OUTPUT_DIR / "Regression test data.csv", index=False)
+    y_reg_te.to_csv(OUTPUT_DIR / "Regression test result.csv", index=False)
+>>>>>>> 3d065b8ee0f13a341ee413c00f5055466e2c478c
