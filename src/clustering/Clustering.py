@@ -1,3 +1,20 @@
+<<<<<<< Updated upstream
+=======
+"""
+Task C: Baseline Clustering Pipeline (Milestone 1)
+CSE382 - Introduction to Machine Learning: City Hotel Booking Demand
+
+This script focuses purely on unsupervised clustering:
+- Consumes the preprocessed data from 'Clustering data/Clustering train data.csv'
+- Contains NO redundant data preprocessing (handled upstream by preprocessing_data.py)
+- Evaluates K-Means baseline across k in range [2, 7]
+- Computes internal evaluation criteria: Inertia (Elbow), Silhouette Score, and Davies-Bouldin Index
+- Selects the optimal baseline k
+- Generates 2D PCA cluster visualizations and evaluation curve plots
+- Saves metric tables, figures, and serialized model artifacts
+"""
+
+>>>>>>> Stashed changes
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -10,9 +27,14 @@ from sklearn.metrics import (
 )
 
 
+<<<<<<< Updated upstream
 # Project paths
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "data" / "H2.csv"
+=======
+# Directly use the preprocessed clustering data
+TRAIN_DATA_PATH = CURRENT_DIR / "Clustering data" / "Clustering train data.csv"
+>>>>>>> Stashed changes
 OUTPUT_DIR = ROOT / "outputs"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -22,6 +44,7 @@ def main():
     # 1. Load the City Hotel dataset
     df = pd.read_csv(DATA_PATH)
 
+<<<<<<< Updated upstream
     print("Dataset shape:", df.shape)
 
     # 2. Select initial numerical clustering features
@@ -43,6 +66,13 @@ def main():
     if missing_columns:
         raise ValueError(
             f"Missing columns: {missing_columns}"
+=======
+    # 1. Load the preprocessed clustering data directly
+    if not TRAIN_DATA_PATH.exists():
+        raise FileNotFoundError(
+            f"Clustering data not found at: {TRAIN_DATA_PATH}\n"
+            f"Please run 'src/preprocessing/preprocessing_data.py' first to generate it."
+>>>>>>> Stashed changes
         )
 
     X = df[features].copy()

@@ -10,8 +10,16 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 warnings.filterwarnings("ignore", message="Found unknown categories")
 
 RANDOM_STATE = 42
+<<<<<<< Updated upstream:src/preprocessing/preprocessing_data.py
 DROP_DUPLICATES = True   # your current choice; True removes ~1/3 of the rows (exact duplicates)
 CLUSTER_PCA = True        # reduce the encoded clustering data with PCA (fitted on train only)
+=======
+DROP_DUPLICATES = True   # True removes ~1/3 of the rows (exact duplicates)
+USE_PCA = False          # reduce the encoded data with PCA (fitted on train only)
+USE_LDA = False          # reduce the encoded data with LDA (fitted on train only; 1 component for a binary target)
+VAL_SIZE = 0.15
+TEST_SIZE = 0.15
+>>>>>>> Stashed changes:src/preprocessing/preprocessing_classification.py
 
 df = pd.read_csv("H2.csv")
 
@@ -149,6 +157,7 @@ if __name__ == "__main__":
     # X_class_tr.to_csv(r"output data unduplicated\Classification data\Classification train data.csv", index=False)
     # y_class_tr.to_csv(r"output data unduplicated\Classification data\Classification train result.csv", index=False)
 
+<<<<<<< Updated upstream:src/preprocessing/preprocessing_data.py
     # X_class_te.to_csv(r"output data unduplicated\Classification data\Classification test data.csv", index=False)
     # y_class_te.to_csv(r"output data unduplicated\Classification data\Classification test result.csv", index=False)
 
@@ -158,6 +167,17 @@ if __name__ == "__main__":
 
     # X_reg_te.to_csv(r"output data unduplicated\Regression data\Regression test data.csv", index=False)
     # y_reg_te.to_csv(r"output data unduplicated\Regression data\Regression test result.csv", index=False)
+=======
+
+    X_class_tr.to_csv(r"output data\Classification data\Classification train data.csv", index=False)
+    y_class_tr.to_csv(r"output data\Classification data\Classification train result.csv", index=False)
+
+    X_class_va.to_csv(r"output data\Classification data\Classification validation data.csv", index=False)
+    y_class_va.to_csv(r"output data\Classification data\Classification validation result.csv", index=False)
+
+    X_class_te.to_csv(r"output data\Classification data\Classification test data.csv", index=False)
+    y_class_te.to_csv(r"output data\Classification data\Classification test result.csv", index=False)
+>>>>>>> Stashed changes:src/preprocessing/preprocessing_classification.py
 
     
     # X_cluster_tr.to_csv(r"output data unduplicated\Clustering data\Clustering train data.csv", index=False)
