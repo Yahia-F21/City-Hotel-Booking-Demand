@@ -2,6 +2,7 @@
 
 import os
 import time
+import warnings
 from pathlib import Path
 #YAHIA
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -12,16 +13,21 @@ import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GridSearchCV, KFold, cross_validate
+from sklearn.model_selection import GridSearchCV, KFold, cross_validate, train_test_split
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+warnings.filterwarnings("ignore", message="Found unknown categories")
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-REGRESSION_DATA_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Regression data"
+DATA_PATH = PROJECT_ROOT / "src" / "data" / "H2.csv"
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
 FIGURE_DIR = OUTPUT_DIR / "figures"
 ARTIFACT_DIR = PROJECT_ROOT / "artifacts"
@@ -29,44 +35,172 @@ OUTPUT_PATH = OUTPUT_DIR / "regression_results.csv"
 RANDOM_STATE = 42
 TARGET = "ADR"
 CV_FOLDS = 5
-TUNING_SUBSAMPLE = 15000
-POST_BOOKING_FEATURES = (
+TUNING_SUBSAMPLE = 5000
+NUMERIC_FEATURES = (
+    "LeadTime",
+    "ArrivalDateYear",
+    "MonthSin",
+    "MonthCos",
+    "TotalNights",
+    "TotalGuests",
+    "HasKids",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "HasPrevCancellation",
+    "RequiredCarParkingSpaces",
+    "TotalOfSpecialRequests",
+    "HasAgent",
+    "HasCompany",
+)
+CATEGORICAL_FEATURES = (
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "DepositType",
+    "CustomerType",
+    "ReservedRoomType",
+    "Agent",
+)
+EXCLUDED_FEATURES = (
     "IsCanceled",
     "ReservationStatus",
     "ReservationStatusDate",
     "AssignedRoomType",
     "BookingChanges",
+    "DaysInWaitingList",
+    "Company",
+    "Country",
+    "RoomChanged",
+    "EstTotalPrice",
+    "ADR",
+)
+PREDICTION_POINT = "At booking creation"
+FEATURE_POLICY = (
+    "ArrivalDateYear is retained because the planned arrival date is known at booking "
+    "creation. DaysInWaitingList accrues after booking creation, and Country may be "
+    "recorded at check-in, so both are excluded. Post-booking outcomes, assigned room, "
+    "booking changes, company identifiers, and ADR-derived values are also excluded."
+)
+TARGET_POLICY = (
+    "ADR=0 rows are excluded as complimentary/free stays, outside the positive-rate "
+    "prediction population."
+)
+DATA_POLICY = (
+    "Exact duplicates, ADR values >= 1000, bookings with no guests, and bookings with "
+    "zero nights are removed before the random 70/15/15 train/validation/test split."
 )
 
 
-def load_features(path: Path) -> pd.DataFrame:
-    features = pd.read_csv(path)
-    if features.empty:
-        raise ValueError(f"Feature file contains no rows: {path}")
+def load_data(path: Path) -> tuple[pd.DataFrame, pd.Series]:
+    data = pd.read_csv(path)
+    if data.empty:
+        raise ValueError(f"Dataset contains no rows: {path}")
+    required_columns = {
+        TARGET,
+        "ArrivalDateYear",
+        "ArrivalDateMonth",
+        "LeadTime",
+        "StaysInWeekendNights",
+        "StaysInWeekNights",
+        "Adults",
+        "Children",
+        "Babies",
+        "Meal",
+        "MarketSegment",
+        "DistributionChannel",
+        "IsRepeatedGuest",
+        "PreviousCancellations",
+        "PreviousBookingsNotCanceled",
+        "ReservedRoomType",
+        "DepositType",
+        "Agent",
+        "Company",
+        "CustomerType",
+        "RequiredCarParkingSpaces",
+        "TotalOfSpecialRequests",
+    }
+    missing_columns = sorted(required_columns.difference(data.columns))
+    if missing_columns:
+        raise ValueError(f"Dataset is missing required H2 columns: {missing_columns}")
 
-    leaked_features = [name for name in POST_BOOKING_FEATURES if name in features.columns]
-    if leaked_features:
-        features = features.drop(columns=leaked_features)
+    text_columns = data.select_dtypes(include=["object", "string"]).columns
+    for column in text_columns:
+        data[column] = data[column].str.strip()
+    for column in ("Agent", "Company"):
+        data[column] = data[column].replace("NULL", np.nan)
 
-    non_numeric = features.select_dtypes(exclude="number").columns.tolist()
-    if non_numeric:
-        raise ValueError(f"Features must be numeric; found: {non_numeric}")
-    if not np.isfinite(features.to_numpy()).all():
-        raise ValueError(f"Features contain missing or non-finite values: {path}")
-    return features
+    data["Children"] = data["Children"].fillna(0)
+    data["Agent"] = data["Agent"].fillna("none").astype(str)
+    data = data.drop_duplicates()
+    data = data[
+        (data[TARGET] > 0)
+        & (data[TARGET] < 1000)
+        & ((data["Adults"] + data["Children"] + data["Babies"]) > 0)
+        & ((data["StaysInWeekendNights"] + data["StaysInWeekNights"]) > 0)
+    ].copy()
+    if data.empty:
+        raise ValueError("No eligible positive-ADR bookings remain after data cleaning.")
 
-
-def load_target(path: Path) -> pd.Series:
-    target_data = pd.read_csv(path)
-    if list(target_data.columns) != [TARGET]:
-        raise ValueError(
-            f"Expected a single {TARGET!r} target column in {path}; "
-            f"found {target_data.columns.tolist()}"
+    months = {
+        month: index
+        for index, month in enumerate(
+            (
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December",
+            ),
+            start=1,
         )
-    target = target_data[TARGET]
-    if target.empty or not np.isfinite(target.to_numpy()).all():
-        raise ValueError(f"Target contains no rows or non-finite values: {path}")
-    return target
+    }
+    month_number = data["ArrivalDateMonth"].map(months)
+    if month_number.isna().any():
+        invalid_months = data.loc[month_number.isna(), "ArrivalDateMonth"].unique().tolist()
+        raise ValueError(f"Unrecognized arrival month values: {invalid_months}")
+
+    data["TotalNights"] = data["StaysInWeekendNights"] + data["StaysInWeekNights"]
+    data["TotalGuests"] = data["Adults"] + data["Children"] + data["Babies"]
+    data["HasKids"] = ((data["Children"] + data["Babies"]) > 0).astype(int)
+    data["HasAgent"] = data["Agent"].ne("none").astype(int)
+    data["HasCompany"] = data["Company"].notna().astype(int)
+    data["HasPrevCancellation"] = (data["PreviousCancellations"] > 0).astype(int)
+    data["MonthSin"] = np.sin(2 * np.pi * month_number / 12)
+    data["MonthCos"] = np.cos(2 * np.pi * month_number / 12)
+    for column in ("LeadTime", "PreviousCancellations", "PreviousBookingsNotCanceled"):
+        data[column] = np.log1p(data[column])
+
+    features = data.loc[:, NUMERIC_FEATURES + CATEGORICAL_FEATURES]
+    target = data[TARGET]
+    return features, target
+
+
+def make_pipeline(model) -> Pipeline:
+    numeric_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
+    categorical_pipeline = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="constant", fill_value="unknown")),
+            (
+                "encoder",
+                OneHotEncoder(
+                    handle_unknown="infrequent_if_exist",
+                    min_frequency=0.01,
+                    drop="if_binary",
+                ),
+            ),
+        ]
+    )
+    preprocessor = ColumnTransformer(
+        [
+            ("numeric", numeric_pipeline, list(NUMERIC_FEATURES)),
+            ("categorical", categorical_pipeline, list(CATEGORICAL_FEATURES)),
+        ],
+        verbose_feature_names_out=False,
+    )
+    return Pipeline([("preprocessor", preprocessor), ("model", model)])
 
 def metric_row(
     model_name: str,
@@ -76,13 +210,17 @@ def metric_row(
     y_validation: pd.Series,
     predictions_validation: np.ndarray,
     best_params: dict,
+    search_space: dict,
     training_time: float,
 ) -> dict:
     return {
         "Model": model_name,
         "Configuration": configuration,
         "Target": TARGET,
-        "PredictionTime": "At booking creation",
+        "PredictionTime": PREDICTION_POINT,
+        "FeaturePolicy": FEATURE_POLICY,
+        "TargetPolicy": TARGET_POLICY,
+        "DataPolicy": DATA_POLICY,
         "CVFold": CV_FOLDS,
         "CVMAE_mean": cv_mae_mean,
         "CVMAE_std": cv_mae_std,
@@ -90,6 +228,7 @@ def metric_row(
         "ValidationRMSE": np.sqrt(mean_squared_error(y_validation, predictions_validation)),
         "ValidationR2": r2_score(y_validation, predictions_validation),
         "BestParams": str(best_params),
+        "SearchSpace": str(search_space),
         "TrainingTimeSeconds": training_time,
     }
 
@@ -135,54 +274,96 @@ def save_diagnostic_plots(model_name: str, y_test: pd.Series, predictions: np.nd
 
 
 def main() -> None:
-    X_train = load_features(REGRESSION_DATA_DIR / "Regression train data.csv")
-    X_validation = load_features(REGRESSION_DATA_DIR / "Regression validation data.csv")
-    X_test = load_features(REGRESSION_DATA_DIR / "Regression test data.csv")
-    y_train = load_target(REGRESSION_DATA_DIR / "Regression train result.csv")
-    y_validation = load_target(REGRESSION_DATA_DIR / "Regression validation result.csv")
-    y_test = load_target(REGRESSION_DATA_DIR / "Regression test result.csv")
-
-    split_sets = (
-        (X_train, y_train),
-        (X_validation, y_validation),
-        (X_test, y_test),
+    X, y = load_data(DATA_PATH)
+    X_train, X_holdout, y_train, y_holdout = train_test_split(
+        X,
+        y,
+        test_size=0.30,
+        random_state=RANDOM_STATE,
     )
-    for X, y in split_sets:
-        if len(X) != len(y):
-            raise ValueError("Feature and target row counts do not match.")
-    if list(X_train.columns) != list(X_validation.columns) or list(X_train.columns) != list(X_test.columns):
-        raise ValueError("Training, validation, and test feature columns do not match.")
+    X_validation, X_test, y_validation, y_test = train_test_split(
+        X_holdout,
+        y_holdout,
+        test_size=0.50,
+        random_state=RANDOM_STATE,
+    )
 
     cv = KFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     models = {
         "Ridge": (
-            Ridge(),
-            {"alpha": [0.01, 0.1, 1.0, 10.0, 100.0]},
+            make_pipeline(Ridge()),
+            {"model__alpha": [0.1, 1.0, 10.0, 100.0]},
         ),
         "KNN": (
-            KNeighborsRegressor(),
-            {"n_neighbors": [3, 5, 9, 15, 25], "weights": ["uniform", "distance"], "p": [1, 2]},
+            make_pipeline(KNeighborsRegressor()),
+            {
+                "model__n_neighbors": [3, 5, 9, 15, 25],
+                "model__weights": ["uniform", "distance"],
+                "model__p": [1, 2],
+            },
         ),
         "RandomForest": (
-            RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=1),
+            make_pipeline(RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=1)),
             {
-                "n_estimators": [100, 200],
-                "max_depth": [10, 20, None],
-                "min_samples_leaf": [1, 3, 5],
-                "max_features": ["sqrt", 0.7],
+                "model__n_estimators": [50, 100],
+                "model__max_depth": [10, None],
+                "model__min_samples_leaf": [1, 5],
+                "model__max_features": ["sqrt", 0.7],
             },
         ),
     }
 
+    tune_count = min(TUNING_SUBSAMPLE, len(X_train))
+    if tune_count < len(X_train):
+        tune_index = np.random.default_rng(RANDOM_STATE).choice(
+            len(X_train), size=tune_count, replace=False
+        )
+        X_tune = X_train.iloc[tune_index]
+        y_tune = y_train.iloc[tune_index]
+        tuning_note = f"CV tuning subsample: {tune_count} training rows"
+    else:
+        X_tune = X_train
+        y_tune = y_train
+        tuning_note = f"CV tuning on all {len(X_train)} training rows"
+
     validation_results = []
     fitted_models = {}
 
+    reference_model = make_pipeline(LinearRegression())
+    start = time.perf_counter()
+    reference_cv = cross_validate(
+        reference_model,
+        X_tune,
+        y_tune,
+        cv=cv,
+        scoring="neg_mean_absolute_error",
+        n_jobs=1,
+    )
+    reference_model.fit(X_train, y_train)
+    reference_time = time.perf_counter() - start
+    reference_predictions = reference_model.predict(X_validation)
+    validation_results.append(
+        metric_row(
+            "LinearRegression",
+            "Reference",
+            float(-reference_cv["test_score"].mean()),
+            float(reference_cv["test_score"].std()),
+            y_validation,
+            reference_predictions,
+            {},
+            {},
+            reference_time,
+        )
+    )
+    fitted_models[("LinearRegression", "Reference")] = reference_model
+
     for model_name, (baseline_model, search_space) in models.items():
+        print(f"{model_name}: {tuning_note}")
         start = time.perf_counter()
         baseline_cv = cross_validate(
             baseline_model,
-            X_train,
-            y_train,
+            X_tune,
+            y_tune,
             cv=cv,
             scoring="neg_mean_absolute_error",
             n_jobs=1,
@@ -200,25 +381,12 @@ def main() -> None:
                 y_validation,
                 baseline_predictions,
                 {},
+                search_space,
                 baseline_time,
             )
         )
         fitted_models[(model_name, "Baseline")] = baseline_model
 
-        tune_count = min(TUNING_SUBSAMPLE, len(X_train))
-        if tune_count < len(X_train):
-            tune_index = np.random.default_rng(RANDOM_STATE).choice(
-                len(X_train), size=tune_count, replace=False
-            )
-            X_tune = X_train.iloc[tune_index]
-            y_tune = y_train.iloc[tune_index]
-            tuning_note = f"CV tuning subsample: {tune_count} training rows"
-        else:
-            X_tune = X_train
-            y_tune = y_train
-            tuning_note = f"CV tuning on all {len(X_train)} training rows"
-
-        print(f"{model_name}: {tuning_note}")
         search = GridSearchCV(
             baseline_model,
             param_grid=search_space,
@@ -229,22 +397,19 @@ def main() -> None:
         )
         start = time.perf_counter()
         search.fit(X_tune, y_tune)
-        tune_time = time.perf_counter() - start
 
         tuned_model = search.best_estimator_
         tuned_model.fit(X_train, y_train)
         tuned_predictions = tuned_model.predict(X_validation)
-        tuned_full_cv = cross_validate(
-            tuned_model,
-            X_train,
-            y_train,
-            cv=cv,
-            scoring="neg_mean_absolute_error",
-            n_jobs=1,
+        best_cv_scores = np.array(
+            [
+                search.cv_results_[f"split{fold}_test_score"][search.best_index_]
+                for fold in range(CV_FOLDS)
+            ]
         )
-        tuned_full_cv_mae = -tuned_full_cv["test_score"]
-        tuned_cv_mae = tuned_full_cv_mae.mean()
-        tuned_cv_std = tuned_full_cv_mae.std()
+        tuned_cv_mae = -best_cv_scores.mean()
+        tuned_cv_std = best_cv_scores.std()
+        tune_time = time.perf_counter() - start
         validation_results.append(
             metric_row(
                 model_name,
@@ -254,6 +419,7 @@ def main() -> None:
                 y_validation,
                 tuned_predictions,
                 search.best_params_,
+                search_space,
                 tune_time,
             )
         )
@@ -263,7 +429,7 @@ def main() -> None:
     results["TrainingSamples"] = len(X_train)
     results["TestSamples"] = len(X_test)
     results["FeatureCount"] = X_train.shape[1]
-    results["ExcludedFeatures"] = ", ".join(POST_BOOKING_FEATURES)
+    results["ExcludedFeatures"] = ", ".join(EXCLUDED_FEATURES)
     results["TestMAE"] = np.nan
     results["TestRMSE"] = np.nan
     results["TestR2"] = np.nan
@@ -280,48 +446,44 @@ def main() -> None:
 
     # The test set is evaluated once after model selection.
     test_metrics = {}
-    for model_name in models:
-        for configuration in ("Baseline", "Tuned"):
-            key = (model_name, configuration)
-            model = fitted_models[key]
-            predictions = model.predict(X_test)
-            metrics = {
-                "TestMAE": mean_absolute_error(y_test, predictions),
-                "TestRMSE": np.sqrt(mean_squared_error(y_test, predictions)),
-                "TestR2": r2_score(y_test, predictions),
-            }
-            test_metrics[key] = metrics
-            mask = (results["Model"] == model_name) & (results["Configuration"] == configuration)
-            results.loc[mask, ["TestMAE", "TestRMSE", "TestR2"]] = [
-                metrics["TestMAE"],
-                metrics["TestRMSE"],
-                metrics["TestR2"],
-            ]
+    for key, model in fitted_models.items():
+        predictions = model.predict(X_test)
+        metrics = {
+            "TestMAE": mean_absolute_error(y_test, predictions),
+            "TestRMSE": np.sqrt(mean_squared_error(y_test, predictions)),
+            "TestR2": r2_score(y_test, predictions),
+        }
+        test_metrics[key] = metrics
+        model_name, configuration = key
+        mask = (results["Model"] == model_name) & (results["Configuration"] == configuration)
+        results.loc[mask, ["TestMAE", "TestRMSE", "TestR2"]] = [
+            metrics["TestMAE"],
+            metrics["TestRMSE"],
+            metrics["TestR2"],
+        ]
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(OUTPUT_PATH, index=False)
     save_comparison_plot(results)
 
     winner = fitted_models[(selected_name, "Tuned")]
-    winner_pipeline = Pipeline(
-        [
-            ("model_input", "passthrough"),
-            ("model", winner),
-        ]
-    )
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     artifact_path = ARTIFACT_DIR / "regression_best.joblib"
     joblib.dump(
         {
-            "pipeline": winner_pipeline,
+            "pipeline": winner,
             "model_name": selected_name,
-            "feature_columns": X_train.columns.tolist(),
-            "prediction_time": "At booking creation",
+            "feature_columns": NUMERIC_FEATURES + CATEGORICAL_FEATURES,
+            "prediction_time": PREDICTION_POINT,
             "target": TARGET,
             "selection_metric": "Lowest 5-fold CV MAE; tie broken by training time",
             "test_metrics": test_metrics[(selected_name, "Tuned")],
+            "feature_policy": FEATURE_POLICY,
+            "target_policy": TARGET_POLICY,
+            "data_policy": DATA_POLICY,
         },
         artifact_path,
+        compress=3,
     )
 
     winner_predictions = winner.predict(X_test)
