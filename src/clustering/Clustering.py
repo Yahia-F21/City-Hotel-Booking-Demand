@@ -3,7 +3,7 @@ Task C: Baseline Clustering Pipeline (Milestone 1)
 CSE382 - Introduction to Machine Learning: City Hotel Booking Demand
 
 This script focuses purely on unsupervised clustering:
-- Consumes the preprocessed data from 'Clustering data/Clustering train data.csv'
+- Consumes the preprocessed data from 'src/data/output data/Clustering data/Clustering data.csv'
 - Contains NO redundant data preprocessing (handled upstream by preprocessing_data.py)
 - Evaluates K-Means baseline across k in range [2, 7]
 - Computes internal evaluation criteria: Inertia (Elbow), Silhouette Score, and Davies-Bouldin Index
@@ -25,7 +25,7 @@ CURRENT_DIR = Path(__file__).resolve().parent
 ROOT = CURRENT_DIR.parents[1]  # City-Hotel-Booking-Demand root
 
 # Directly use the preprocessed clustering data
-TRAIN_DATA_PATH = CURRENT_DIR / "Clustering data" / "Clustering train data.csv"
+TRAIN_DATA_PATH = ROOT / "src" / "data" / "output data" / "Clustering data" / "Clustering data.csv"
 OUTPUT_DIR = ROOT / "outputs"
 ARTIFACTS_DIR = ROOT / "artifacts"
 
@@ -122,7 +122,7 @@ def main():
     if not TRAIN_DATA_PATH.exists():
         raise FileNotFoundError(
             f"Clustering data not found at: {TRAIN_DATA_PATH}\n"
-            f"Please run 'src/preprocessing/preprocessing_data.py' first to generate it."
+            f"Please run 'src/preprocessing/preprocessing_clustering.py' first to generate it."
         )
 
     print(f"[1/5] Loading preprocessed data from: {TRAIN_DATA_PATH.name}")
