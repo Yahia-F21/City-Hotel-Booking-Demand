@@ -1,0 +1,102 @@
+"""Artifact-only inference utilities for Task C (Clustering).
+
+Loads the saved preprocessing + PCA pipeline (`artifacts/clustering_preprocessor.joblib`)
+and best deployable clustering model (`artifacts/clustering_best.joblib`) without
+retraining, satisfying CSE382 Section 5 & Section 13.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+import joblib
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.clustering.config import load_clustering_config, resolve_project_path
+
+
+def load_clustering_artifacts(config_path: Path | None = None) -> Dict[str, Any]:
+    """Load saved preprocessor pipeline, trained clustering model, and segment metadata."""
+    cfg = load_clustering_config(config_path)
+    artifacts_dir = resolve_project_path(cfg["artifacts_dir"])
+    output_dir = resolve_project_path(cfg["output_dir"])
+
+    preproc_path = artifacts_dir / "clustering_preprocessor.joblib"
+    model_path = artifacts_dir / "clustering_best.joblib"
+    desc_path = output_dir / "segment_descriptions.json"
+    configs_path = output_dir / "best_configs.json"
+
+    if not preproc_path.exists():
+        raise FileNotFoundError(
+            f"Saved clustering preprocessor not found at {preproc_path}. "
+            "Run `python main.py cluster --prepare` first."
+        )
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Saved clustering model not found at {model_path}. "
+            "Run `python main.py cluster --algorithm all` first."
+        )
+
+    preprocessor = joblib.load(preproc_path)
+    model = joblib.load(model_path)
+    descriptions = (
+        json.loads(desc_path.read_text(encoding="utf-8"))
+        if desc_path.exists()
+        else {"segments": {}}
+    )
+    best_configs = (
+        json.loads(configs_path.read_text(encoding="utf-8"))
+        if configs_path.exists()
+        else {}
+    )
+
+    return {
+        "preprocessor": preprocessor,
+        "model": model,
+        "descriptions": descriptions,
+        "best_configs": best_configs,
+    }
+
+
+def assign_booking_segment(
+    booking: Dict[str, Any],
+    config_path: Path | None = None,
+) -> Dict[str, Any]:
+    """Assign a single new raw booking dictionary to a discovered customer segment."""
+    bundle = load_clustering_artifacts(config_path)
+    preprocessor = bundle["preprocessor"]
+    model = bundle["model"]
+    descriptions = bundle["descriptions"]
+
+    df_one = pd.DataFrame([booking])
+    X_pca = preprocessor.transform(df_one)
+    cluster_id = int(model.predict(X_pca)[0])
+
+    result: Dict[str, Any] = {
+        "cluster_id": cluster_id,
+        "deployed_algorithm": bundle["best_configs"].get("deployed_algorithm", type(model).__name__),
+    }
+
+    if hasattr(model, "predict_proba"):
+        probs = model.predict_proba(X_pca)[0]
+        result["cluster_probabilities"] = {str(i): round(float(p), 4) for i, p in enumerate(probs)}
+
+    seg_info = descriptions.get("segments", {}).get(str(cluster_id))
+    if seg_info:
+        result["segment_name"] = seg_info["name"]
+        result["summary"] = seg_info["summary"]
+        result["recommendation"] = seg_info["recommendation"]
+        result["segment_metrics"] = seg_info["key_metrics"]
+    else:
+        result["segment_name"] = f"Cluster {cluster_id}"
+        result["summary"] = "Run `python main.py cluster --interpret` to generate segment descriptions."
+        result["recommendation"] = ""
+
+    return result
