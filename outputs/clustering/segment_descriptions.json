@@ -1,0 +1,101 @@
+{
+  "total_bookings": 53042,
+  "note": "Post-hoc columns (ADR, IsCanceled, PreviousCancellations) were never used as clustering inputs.",
+  "segments": {
+    "0": {
+      "cluster_id": 0,
+      "name": "Family & Large-Party Stays",
+      "count": 6291,
+      "share_pct": 11.86,
+      "summary": "Represents 11.9% of bookings (6,291 stays): largest party size (3.31 guests, 53.7% with children/babies), median 76-day lead time and 3-night stays. Post-hoc profiling (unseen during clustering) reveals a median ADR of EUR 154.00 and a 43.3% cancellation rate.",
+      "recommendation": "High revenue + high cancellation risk: introduce tiered deposit or free-cancellation cutoffs 14-30 days pre-arrival, and offer family room-bundle perks for non-refundable rates.",
+      "key_metrics": {
+        "median_lead_time_days": 76.0,
+        "median_nights": 3.0,
+        "mean_weekend_share_pct": 24.4,
+        "mean_guests": 3.31,
+        "has_kids_pct": 53.7,
+        "mean_special_requests": 0.52,
+        "repeated_guest_pct": 0.2,
+        "post_hoc_median_adr": 154.0,
+        "post_hoc_cancel_rate_pct": 43.3
+      }
+    },
+    "1": {
+      "cluster_id": 1,
+      "name": "High-Engagement Custom Planners",
+      "count": 7369,
+      "share_pct": 13.89,
+      "summary": "Represents 13.9% of bookings (7,369 stays): heavy special-request volume (2.25 requests/booking vs. 0.71 overall), median 69-day lead time. Post-hoc profiling (unseen during clustering) reveals a median ADR of EUR 118.00 and a 21.6% cancellation rate.",
+      "recommendation": "High-value, reliable planners: prioritize fulfilling special requests early and target with upsells (late checkout, airport transfers, dining packages).",
+      "key_metrics": {
+        "median_lead_time_days": 69.0,
+        "median_nights": 3.0,
+        "mean_weekend_share_pct": 24.6,
+        "mean_guests": 2.25,
+        "has_kids_pct": 15.6,
+        "mean_special_requests": 2.25,
+        "repeated_guest_pct": 1.1,
+        "post_hoc_median_adr": 118.0,
+        "post_hoc_cancel_rate_pct": 21.6
+      }
+    },
+    "2": {
+      "cluster_id": 2,
+      "name": "Advance Standard Leisure Stays",
+      "count": 21829,
+      "share_pct": 41.15,
+      "summary": "Represents 41.1% of bookings (21,829 stays): longest planning horizon (median 89 days, 4 nights), mostly couples/adults (1.86 guests, 1.1% kids) with few requests (0.41). Post-hoc profiling (unseen during clustering) reveals a median ADR of EUR 97.02 and a 36.7% cancellation rate.",
+      "recommendation": "Elevated cancellation risk on long lead times: send automated pre-arrival reconfirmation reminders and incentivize early non-refundable upgrades to protect occupancy.",
+      "key_metrics": {
+        "median_lead_time_days": 89.0,
+        "median_nights": 4.0,
+        "mean_weekend_share_pct": 25.9,
+        "mean_guests": 1.86,
+        "has_kids_pct": 1.1,
+        "mean_special_requests": 0.41,
+        "repeated_guest_pct": 0.4,
+        "post_hoc_median_adr": 97.02,
+        "post_hoc_cancel_rate_pct": 36.7
+      }
+    },
+    "3": {
+      "cluster_id": 3,
+      "name": "Last-Minute Weekday & Business Stays",
+      "count": 11378,
+      "share_pct": 21.45,
+      "summary": "Represents 21.4% of bookings (11,378 stays): very short 8-day lead time, brief 1-night weekday stays (98.6% weekday nights), and highest repeat-guest rate (8.8%). Post-hoc profiling (unseen during clustering) reveals a median ADR of EUR 98.00 and a 20.3% cancellation rate.",
+      "recommendation": "Reliable short-lead weekday guests with strong repeat behavior: enroll in a corporate/loyalty fast-track program with streamlined check-in to convert OTA bookings to Direct.",
+      "key_metrics": {
+        "median_lead_time_days": 8.0,
+        "median_nights": 1.0,
+        "mean_weekend_share_pct": 1.4,
+        "mean_guests": 1.62,
+        "has_kids_pct": 2.1,
+        "mean_special_requests": 0.49,
+        "repeated_guest_pct": 8.8,
+        "post_hoc_median_adr": 98.0,
+        "post_hoc_cancel_rate_pct": 20.3
+      }
+    },
+    "4": {
+      "cluster_id": 4,
+      "name": "Short-Notice Weekend Getaways",
+      "count": 6175,
+      "share_pct": 11.64,
+      "summary": "Represents 11.6% of bookings (6,175 stays): weekend-dominated trips (80.9% weekend nights), short 16-day lead time and 2-night stays. Post-hoc profiling (unseen during clustering) reveals a median ADR of EUR 99.00 and a 22.4% cancellation rate.",
+      "recommendation": "Short-notice weekend leisure demand: promote dynamic Friday-Sunday city-break packages and direct-booking discounts during shoulder months.",
+      "key_metrics": {
+        "median_lead_time_days": 16.0,
+        "median_nights": 2.0,
+        "mean_weekend_share_pct": 80.9,
+        "mean_guests": 1.76,
+        "has_kids_pct": 3.7,
+        "mean_special_requests": 0.55,
+        "repeated_guest_pct": 5.9,
+        "post_hoc_median_adr": 99.0,
+        "post_hoc_cancel_rate_pct": 22.4
+      }
+    }
+  }
+}
