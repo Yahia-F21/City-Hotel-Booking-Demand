@@ -1,0 +1,10 @@
+Feature,Status,Decision
+ReservationStatus,Excluded,Not present in the prepared classification matrix.
+ReservationStatusDate,Excluded,Not present in the prepared classification matrix.
+AssignedRoomType,Excluded,Not present in the prepared classification matrix.
+RoomChanged,Excluded,Not present in the prepared classification matrix.
+BookingChanges,Excluded,Not present in the prepared classification matrix.
+DaysInWaitingList,Excluded,Not present in the prepared classification matrix.
+ADR,Included,Assumed quoted at booking creation; verify against source semantics.
+EstTotalPrice,Included,Assumed quoted at booking creation; verify against source semantics.
+Country,Included,Indirect-leakage risk: may be completed at check-in; the with/without comparison is reported.

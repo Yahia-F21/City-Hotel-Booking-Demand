@@ -1,9 +1,8 @@
-"""Compare provisional booking-cancellation classifiers on prepared feature CSVs.
+"""Compare booking-cancellation classifiers on the prepared original split.
 
-The current inputs are legacy, preprocessed train/test dumps. This script uses
-only the training feature and target files; it does not evaluate the legacy test
-files. Once the shared data pipeline and fixed split are available, this module
-must be integrated with them and the experiments rerun.
+The available 70/15/15 original split is used as a temporary Member 4 input.
+CV and tuning use training rows only, while validation rows are reserved for
+threshold selection. The test partition is intentionally not read here.
 """
 
 import json
@@ -36,53 +35,151 @@ from sklearn.model_selection import (
     RandomizedSearchCV,
     StratifiedKFold,
     cross_validate,
-    train_test_split,
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CLASSIFICATION_DATA_DIR = Path(__file__).resolve().parent / "Classification data"
+CLASSIFICATION_DATA_DIR = (
+    PROJECT_ROOT
+    / "src"
+    / "data"
+    / "output data"
+    / "Classification data"
+    / "original data"
+)
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
 FIGURE_DIR = OUTPUT_DIR / "figures" / "classification"
 RESULTS_PATH = OUTPUT_DIR / "classification_results.csv"
+FEATURE_AUDIT_PATH = OUTPUT_DIR / "classification_feature_audit.csv"
 
 RANDOM_STATE = 42
 TARGET = "IsCanceled"
 PRIMARY_METRIC = "f1"
 CV_SPLITS = 5
-VALIDATION_SIZE = 0.15
-SEARCH_ITERATIONS = 4
+SEARCH_ITERATIONS = 12
 SEARCH_JOBS = 2
 
+FORBIDDEN_FEATURES = (
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "RoomChanged",
+    "BookingChanges",
+    "DaysInWaitingList",
+)
 
-def _read_training_data() -> tuple[pd.DataFrame, pd.Series]:
-    """Load the available temporary training matrix and target."""
-    features_path = CLASSIFICATION_DATA_DIR / "Classification train data.csv"
-    target_path = CLASSIFICATION_DATA_DIR / "Classification train result.csv"
-    if not features_path.is_file() or not target_path.is_file():
+
+def _read_splits() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
+    """Load the available training and validation partitions."""
+    train_features_path = (
+        CLASSIFICATION_DATA_DIR / "Classification train data original.csv"
+    )
+    train_target_path = (
+        CLASSIFICATION_DATA_DIR / "Classification train result original.csv"
+    )
+    validation_features_path = (
+        CLASSIFICATION_DATA_DIR / "Classification validation data original.csv"
+    )
+    validation_target_path = (
+        CLASSIFICATION_DATA_DIR / "Classification validation result original.csv"
+    )
+    paths = (
+        train_features_path,
+        train_target_path,
+        validation_features_path,
+        validation_target_path,
+    )
+    if not all(path.is_file() for path in paths):
         raise FileNotFoundError(
-            "The shared get_split() pipeline is not available and the temporary "
-            f"classification training files were not found in {CLASSIFICATION_DATA_DIR}."
+            "The temporary original classification split is incomplete; "
+            f"expected files in {CLASSIFICATION_DATA_DIR}."
         )
 
-    X = pd.read_csv(features_path)
-    target_frame = pd.read_csv(target_path)
-    if X.empty or list(target_frame.columns) != [TARGET]:
-        raise ValueError("Expected non-empty features and a single IsCanceled target column.")
-    if len(X) != len(target_frame):
+    X_train = pd.read_csv(train_features_path)
+    y_train = pd.read_csv(train_target_path)
+    X_validation = pd.read_csv(validation_features_path)
+    y_validation = pd.read_csv(validation_target_path)
+
+    for frame, name in (
+        (X_train, "training features"),
+        (X_validation, "validation features"),
+        (y_train, "training target"),
+        (y_validation, "validation target"),
+    ):
+        if frame.empty:
+            raise ValueError(f"Expected non-empty {name}.")
+    if list(y_train.columns) != [TARGET] or list(y_validation.columns) != [TARGET]:
+        raise ValueError("Expected a single IsCanceled target column in both targets.")
+    if len(X_train) != len(y_train) or len(X_validation) != len(y_validation):
         raise ValueError("Feature and target row counts do not match.")
+    if list(X_train.columns) != list(X_validation.columns):
+        raise ValueError("Training and validation feature columns do not match.")
 
-    non_numeric = X.select_dtypes(exclude="number").columns.tolist()
-    if non_numeric:
-        raise ValueError(f"Prepared features must be numeric; found: {non_numeric}")
-    if not np.isfinite(X.to_numpy()).all():
-        raise ValueError("Prepared features contain missing or non-finite values.")
+    for X, name in ((X_train, "training"), (X_validation, "validation")):
+        non_numeric = X.select_dtypes(exclude="number").columns.tolist()
+        if non_numeric:
+            raise ValueError(f"{name} features must be numeric; found: {non_numeric}")
+        if not np.isfinite(X.to_numpy()).all():
+            raise ValueError(f"{name} features contain missing or non-finite values.")
 
-    y = target_frame[TARGET]
-    if set(y.unique()) != {0, 1}:
-        raise ValueError(f"Expected binary target values 0 and 1; found {sorted(y.unique())}.")
-    return X, y.astype(int)
+    y_train = y_train[TARGET]
+    y_validation = y_validation[TARGET]
+    for y, name in ((y_train, "training"), (y_validation, "validation")):
+        if set(y.unique()) != {0, 1}:
+            raise ValueError(
+                f"Expected binary target values 0 and 1 in {name}; "
+                f"found {sorted(y.unique())}."
+            )
+    return X_train, y_train.astype(int), X_validation, y_validation.astype(int)
+
+
+def _feature_audit(X: pd.DataFrame) -> pd.DataFrame:
+    """Record the booking-time feature decision for the current prepared matrix."""
+    columns = set(X.columns)
+    rows = []
+
+    for feature in FORBIDDEN_FEATURES:
+        present = feature in columns
+        rows.append(
+            {
+                "Feature": feature,
+                "Status": "Excluded" if not present else "Present",
+                "Decision": (
+                    "Not present in the prepared classification matrix."
+                    if not present
+                    else "Remove before training: post-booking or outcome-revealing."
+                ),
+            }
+        )
+
+    for feature in ("ADR", "EstTotalPrice"):
+        rows.append(
+            {
+                "Feature": feature,
+                "Status": "Included" if feature in columns else "Missing",
+                "Decision": (
+                    "Assumed quoted at booking creation; verify against source semantics."
+                    if feature in columns
+                    else "Required booking-time price feature is missing."
+                ),
+            }
+        )
+
+    country_columns = [column for column in X if column.startswith("Country_")]
+    rows.append(
+        {
+            "Feature": "Country",
+            "Status": "Included" if country_columns else "Missing",
+            "Decision": (
+                "Indirect-leakage risk: may be completed at check-in; "
+                "the with/without comparison is reported."
+                if country_columns
+                else "No Country features are present."
+            ),
+        }
+    )
+    return pd.DataFrame(rows)
 
 
 def _model_specs() -> dict[str, dict[str, Any]]:
@@ -96,27 +193,28 @@ def _model_specs() -> dict[str, dict[str, Any]]:
                 ]
             ),
             "params": {
-                "model__C": [0.1, 1.0, 10.0, 30.0],
+                "model__C": [0.01, 0.1, 1.0, 10.0, 30.0, 100.0],
                 "model__class_weight": [None, "balanced"],
             },
         },
         "random_forest": {
             "estimator": RandomForestClassifier(random_state=RANDOM_STATE, n_jobs=1),
             "params": {
-                "n_estimators": [100, 200],
-                "max_depth": [None, 15, 30],
-                "min_samples_leaf": [1, 2, 4],
-                "max_features": ["sqrt", 0.8],
-                "class_weight": [None, "balanced"],
+                "n_estimators": [100, 200, 300],
+                "max_depth": [None, 10, 20, 30],
+                "min_samples_leaf": [1, 2, 4, 8],
+                "max_features": ["sqrt", 0.5, 0.8],
+                "class_weight": [None, "balanced", "balanced_subsample"],
             },
         },
         "hist_gradient_boosting": {
             "estimator": HistGradientBoostingClassifier(random_state=RANDOM_STATE),
             "params": {
-                "learning_rate": [0.05, 0.1],
-                "max_iter": [100, 200],
-                "max_leaf_nodes": [15, 31],
-                "l2_regularization": [0.0, 0.5],
+                "learning_rate": [0.03, 0.05, 0.1, 0.15],
+                "max_iter": [100, 200, 300],
+                "max_leaf_nodes": [15, 31, 63],
+                "min_samples_leaf": [10, 20, 30],
+                "l2_regularization": [0.0, 0.1, 0.5, 1.0],
             },
         },
     }
@@ -379,14 +477,8 @@ def _save_curves(rows: list[dict[str, Any]], y_validation: pd.Series) -> None:
 
 
 def main() -> None:
-    X, y = _read_training_data()
-    X_fit, X_validation, y_fit, y_validation = train_test_split(
-        X,
-        y,
-        test_size=VALIDATION_SIZE,
-        stratify=y,
-        random_state=RANDOM_STATE,
-    )
+    X_fit, y_fit, X_validation, y_validation = _read_splits()
+    feature_audit = _feature_audit(X_fit)
     cv = StratifiedKFold(n_splits=CV_SPLITS, shuffle=True, random_state=RANDOM_STATE)
 
     rows = _run_model_comparisons(X_fit, y_fit, X_validation, y_validation, cv)
@@ -406,10 +498,11 @@ def main() -> None:
 
     report_rows = [{key: value for key, value in row.items() if not key.startswith("_")} for row in rows]
     results = pd.DataFrame(report_rows)
-    results.insert(0, "EvaluationSplit", "temporary_validation")
-    results.insert(1, "DataSource", "legacy_preprocessed_training_csv")
+    results.insert(0, "EvaluationSplit", "validation")
+    results.insert(1, "DataSource", "preprocessed_original_70_15_15_split")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS_PATH, index=False)
+    feature_audit.to_csv(FEATURE_AUDIT_PATH, index=False)
 
     print("\nProvisional validation comparison (selection by mean 5-fold CV F1):")
     print(
@@ -433,6 +526,7 @@ def main() -> None:
             f"{ablation['ValidationF1']:.4f}."
         )
     print(f"\nResults: {RESULTS_PATH}")
+    print(f"Feature audit: {FEATURE_AUDIT_PATH}")
     print(f"Validation figures: {FIGURE_DIR}")
     print(
         "Not performed: official test evaluation, final artifact save, raw-booking "
