@@ -26,7 +26,7 @@ ROOT = CURRENT_DIR.parents[1]  # City-Hotel-Booking-Demand root
 
 # Directly use the preprocessed clustering data
 TRAIN_DATA_PATH = ROOT / "src" / "data" / "output data" / "Clustering data" / "Clustering data.csv"
-OUTPUT_DIR = ROOT / "outputs"
+OUTPUT_DIR = ROOT / "outputs" / "clustering" / "m1_baseline"
 ARTIFACTS_DIR = ROOT / "artifacts"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
