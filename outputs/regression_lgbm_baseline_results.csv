@@ -1,0 +1,2 @@
+Model,Target,PredictionTime,n_estimators,TrainingSamples,ValidationSamples,FeatureCount,TrainMAE,TrainRMSE,TrainR2,ValMAE,ValRMSE,ValR2
+LGBMRegressor (Baseline),ADR,At booking creation,100,36624,7848,67,9.798044237626707,15.118984316062704,0.8535125971651357,10.36975331520364,16.23878769420269,0.833495057347313
