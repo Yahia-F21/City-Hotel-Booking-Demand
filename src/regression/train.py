@@ -13,13 +13,13 @@ with the model in the final artifact.
 
 Models (one line each in ``_model_factories``; search spaces in search_spaces.json)
 ------
-LinearRegression (reference, nothing to tune), Ridge, KNN, RandomForest, XGBoost.
+LinearRegression (reference, nothing to tune), KNN, RandomForest, XGBoost.
 
 Protocol
 --------
 1. Every model is scored with the same 5-fold KFold CV on the training split
    (MAE), in a baseline (library defaults) and a tuned configuration.
-2. Tuning uses GridSearchCV / RandomizedSearchCV on training data only
+2. Tuning uses RandomizedSearchCV on training data only
    (search spaces in ``search_spaces.json``). Slow models are searched on a
    documented random subsample of the training rows; the winning parameters
    are then re-scored on all training rows with the same folds.
@@ -65,10 +65,9 @@ import pandas as pd  # noqa: E402
 from sklearn.decomposition import PCA  # noqa: E402
 from sklearn.ensemble import RandomForestRegressor  # noqa: E402
 from sklearn.inspection import permutation_importance  # noqa: E402
-from sklearn.linear_model import LinearRegression, Ridge  # noqa: E402
+from sklearn.linear_model import LinearRegression  # noqa: E402
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score  # noqa: E402
 from sklearn.model_selection import (  # noqa: E402
-    GridSearchCV,
     KFold,
     RandomizedSearchCV,
     cross_validate,
@@ -124,7 +123,6 @@ def _model_factories() -> dict:
     """One line per model family: name -> function returning a default model."""
     factories = {
         "LinearRegression": lambda: LinearRegression(),
-        "Ridge": lambda: Ridge(random_state=SEED),
         "KNN": lambda: KNeighborsRegressor(),
         "RandomForest": lambda: RandomForestRegressor(random_state=SEED, n_jobs=1),
     }
@@ -241,15 +239,10 @@ def tune_model(name: str, spec: dict, data: RegressionData, cv, n_iter_override:
         X_tune, y_tune = X_train, y_train
 
     base = build_pipeline(name, data, spec.get("baseline_params"))
-    if spec["search"] == "grid":
-        search = GridSearchCV(base, space, scoring="neg_mean_absolute_error", cv=cv,
-                              n_jobs=N_JOBS, refit=False)
-        method, n_iter = "GridSearchCV", int(np.prod([len(v) for v in space.values()]))
-    else:
-        n_iter = n_iter_override or spec["n_iter"]
-        search = RandomizedSearchCV(base, space, n_iter=n_iter, scoring="neg_mean_absolute_error",
-                                    cv=cv, n_jobs=N_JOBS, refit=False, random_state=SEED)
-        method = "RandomizedSearchCV"
+    n_iter = n_iter_override or spec["n_iter"]
+    search = RandomizedSearchCV(base, space, n_iter=n_iter, scoring="neg_mean_absolute_error",
+                                cv=cv, n_jobs=N_JOBS, refit=False, random_state=SEED)
+    method = "RandomizedSearchCV"
 
     start = time.perf_counter()
     search.fit(X_tune, y_tune)
