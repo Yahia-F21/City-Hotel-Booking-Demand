@@ -1,8 +1,8 @@
-"""Compare booking-cancellation classifiers on the prepared original split.
+"""Compare booking-cancellation classifiers on the classification-local split.
 
-The available 70/15/15 original split is used as a temporary Member 4 input.
-CV and tuning use training rows only, while validation rows are reserved for
-threshold selection. The test partition is intentionally not read here.
+The classification-local get_split() uses the fixed 70/15/15 split. CV and
+tuning use training rows only, while validation rows are reserved for threshold
+selection. The test partition is intentionally not used by this experiment.
 """
 
 import json
@@ -18,6 +18,10 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+try:
+    from .data import get_split
+except ImportError:
+    from data import get_split
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -40,14 +44,6 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CLASSIFICATION_DATA_DIR = (
-    PROJECT_ROOT
-    / "src"
-    / "data"
-    / "output data"
-    / "Classification data"
-    / "original data"
-)
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
 FIGURE_DIR = OUTPUT_DIR / "figures" / "classification"
 RESULTS_PATH = OUTPUT_DIR / "classification_results.csv"
@@ -68,70 +64,6 @@ FORBIDDEN_FEATURES = (
     "BookingChanges",
     "DaysInWaitingList",
 )
-
-
-def _read_splits() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
-    """Load the available training and validation partitions."""
-    train_features_path = (
-        CLASSIFICATION_DATA_DIR / "Classification train data original.csv"
-    )
-    train_target_path = (
-        CLASSIFICATION_DATA_DIR / "Classification train result original.csv"
-    )
-    validation_features_path = (
-        CLASSIFICATION_DATA_DIR / "Classification validation data original.csv"
-    )
-    validation_target_path = (
-        CLASSIFICATION_DATA_DIR / "Classification validation result original.csv"
-    )
-    paths = (
-        train_features_path,
-        train_target_path,
-        validation_features_path,
-        validation_target_path,
-    )
-    if not all(path.is_file() for path in paths):
-        raise FileNotFoundError(
-            "The temporary original classification split is incomplete; "
-            f"expected files in {CLASSIFICATION_DATA_DIR}."
-        )
-
-    X_train = pd.read_csv(train_features_path)
-    y_train = pd.read_csv(train_target_path)
-    X_validation = pd.read_csv(validation_features_path)
-    y_validation = pd.read_csv(validation_target_path)
-
-    for frame, name in (
-        (X_train, "training features"),
-        (X_validation, "validation features"),
-        (y_train, "training target"),
-        (y_validation, "validation target"),
-    ):
-        if frame.empty:
-            raise ValueError(f"Expected non-empty {name}.")
-    if list(y_train.columns) != [TARGET] or list(y_validation.columns) != [TARGET]:
-        raise ValueError("Expected a single IsCanceled target column in both targets.")
-    if len(X_train) != len(y_train) or len(X_validation) != len(y_validation):
-        raise ValueError("Feature and target row counts do not match.")
-    if list(X_train.columns) != list(X_validation.columns):
-        raise ValueError("Training and validation feature columns do not match.")
-
-    for X, name in ((X_train, "training"), (X_validation, "validation")):
-        non_numeric = X.select_dtypes(exclude="number").columns.tolist()
-        if non_numeric:
-            raise ValueError(f"{name} features must be numeric; found: {non_numeric}")
-        if not np.isfinite(X.to_numpy()).all():
-            raise ValueError(f"{name} features contain missing or non-finite values.")
-
-    y_train = y_train[TARGET]
-    y_validation = y_validation[TARGET]
-    for y, name in ((y_train, "training"), (y_validation, "validation")):
-        if set(y.unique()) != {0, 1}:
-            raise ValueError(
-                f"Expected binary target values 0 and 1 in {name}; "
-                f"found {sorted(y.unique())}."
-            )
-    return X_train, y_train.astype(int), X_validation, y_validation.astype(int)
 
 
 def _feature_audit(X: pd.DataFrame) -> pd.DataFrame:
@@ -477,7 +409,11 @@ def _save_curves(rows: list[dict[str, Any]], y_validation: pd.Series) -> None:
 
 
 def main() -> None:
-    X_fit, y_fit, X_validation, y_validation = _read_splits()
+    split = get_split(include_country=True)
+    X_fit = split.X_train
+    y_fit = split.y_train
+    X_validation = split.X_validation
+    y_validation = split.y_validation
     feature_audit = _feature_audit(X_fit)
     cv = StratifiedKFold(n_splits=CV_SPLITS, shuffle=True, random_state=RANDOM_STATE)
 
@@ -499,7 +435,7 @@ def main() -> None:
     report_rows = [{key: value for key, value in row.items() if not key.startswith("_")} for row in rows]
     results = pd.DataFrame(report_rows)
     results.insert(0, "EvaluationSplit", "validation")
-    results.insert(1, "DataSource", "preprocessed_original_70_15_15_split")
+    results.insert(1, "DataSource", "classification_local_get_split")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS_PATH, index=False)
     feature_audit.to_csv(FEATURE_AUDIT_PATH, index=False)
