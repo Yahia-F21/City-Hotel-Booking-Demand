@@ -1,0 +1,33 @@
+{
+  "tuned_classifier": {
+    "artifact": "artifacts/classification_best.joblib",
+    "model_name": "random_forest",
+    "configuration": "tuned",
+    "best_params": {
+      "class_weight": "balanced",
+      "max_depth": 30,
+      "max_features": 0.5,
+      "min_samples_leaf": 8,
+      "n_estimators": 300
+    },
+    "threshold": 0.4350149567939003,
+    "include_country": true,
+    "feature_count": 72
+  },
+  "logistic_regression_setup": {
+    "pipeline": [
+      "StandardScaler",
+      "LogisticRegression"
+    ],
+    "params": {
+      "C": 30.0,
+      "class_weight": "balanced",
+      "max_iter": 2000,
+      "random_state": 42
+    },
+    "primary_metric": "f1",
+    "cv_folds": 5,
+    "threshold_selection": "validation F1"
+  },
+  "caveat": "The current classifier is fitted on the classification-local prepared feature matrix. Refit it with Member 1's PCA/LDA pipeline when the shared preprocessing handoff is available."
+}

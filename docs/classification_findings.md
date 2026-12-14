@@ -10,10 +10,11 @@ preprocessing feature list omits `ReservationStatus`, `ReservationStatusDate`,
 The price features are treated as the quoted price and estimated booking total
 at booking creation.
 
-These are provisional experiments on the legacy, already-preprocessed training
-CSV. The shared `get_split()` and raw-data pipeline are not yet available. The
-current 15% validation split is carved from the legacy training CSV; the legacy
-test CSV is deliberately not read or evaluated.
+The classification-local `get_split()` reads the raw source CSV and returns the
+fixed 70/15/15 split. It mirrors the existing classification preprocessing,
+fits scaling and encoding on training rows only, and keeps validation/test
+rows separate. It is a temporary Member 4 adapter, not Member 2's shared
+pipeline.
 
 ## Baseline and tuned comparison
 
@@ -25,20 +26,21 @@ shorter CV wall time.
 
 | Model | Configuration | CV F1 mean ± std | Validation F1 | Validation PR-AUC |
 |---|---|---:|---:|---:|
-| Logistic Regression | Baseline | 0.6029 ± 0.0061 | 0.6685 | 0.7122 |
-| Logistic Regression | Tuned | 0.6602 ± 0.0050 | 0.6702 | 0.6995 |
-| Random Forest | Baseline | 0.6715 ± 0.0114 | 0.7090 | 0.7696 |
-| Random Forest | Tuned | **0.7081 ± 0.0072** | **0.7186** | **0.7854** |
-| HistGradientBoosting | Baseline | 0.6762 ± 0.0067 | 0.7085 | 0.7799 |
-| HistGradientBoosting | Tuned | 0.6762 ± 0.0060 | 0.7085 | 0.7799 |
+| Logistic Regression | Baseline | 0.6064 ± 0.0102 | 0.6699 | 0.6968 |
+| Logistic Regression | Tuned | 0.6604 ± 0.0047 | 0.6688 | 0.6826 |
+| Random Forest | Baseline | 0.6737 ± 0.0027 | 0.7124 | 0.7757 |
+| Random Forest | Tuned | **0.7072 ± 0.0039** | **0.7157** | **0.7893** |
+| HistGradientBoosting | Baseline | 0.6746 ± 0.0075 | 0.7141 | 0.7862 |
+| HistGradientBoosting | Tuned | 0.6808 ± 0.0065 | 0.7186 | 0.7916 |
 
-The provisional winner is a tuned Random Forest with `class_weight=balanced`,
-`max_depth=30`, `max_features=sqrt`, `min_samples_leaf=2`, and
-`n_estimators=100`. Its validation threshold is 0.4355. Validation accuracy,
-precision, recall, F1, ROC-AUC, and PR-AUC are 0.8064, 0.6407, 0.8180,
-0.7186, 0.8932, and 0.7854 respectively. Its validation confusion matrix
-(actual rows, predicted columns; not canceled then canceled) is
-`[[3560, 882], [350, 1573]]`.
+The selected winner is a tuned Random Forest with `class_weight=balanced`,
+`max_depth=30`, `max_features=0.5`, `min_samples_leaf=8`, and
+`n_estimators=300`. Its validation threshold is 0.4350.
+
+The one-time test evaluation produced accuracy 0.7946, precision 0.6194,
+recall 0.8302, F1 0.7095, ROC-AUC 0.8902, and PR-AUC 0.7883. The test
+confusion matrix (actual rows, predicted columns; not canceled then canceled)
+is `[[4328, 1226], [408, 1995]]`.
 
 The cancellation prevalence is about 30%, so an always-not-canceled classifier
 would obtain about 70% accuracy while detecting no cancellations. The
@@ -47,31 +49,34 @@ the confusion matrix.
 
 ## Country sensitivity and leakage
 
-For the provisional winning Random Forest configuration, removing all
-`Country_*` columns changed mean CV F1 from 0.7081 to 0.6544 and validation F1
-from 0.7186 to 0.6680. Country is predictive in this experiment, but that
-does not establish that it is safe at booking creation: it may be completed
-later in the booking lifecycle. Do not treat this as clearance to deploy
-Country; rerun the comparison using the shared raw-data split and decide whether
-Country is actually available at prediction time.
+The no-country Random Forest was tuned separately with the same search budget.
+Removing all `Country_*` columns changed mean CV F1 from 0.7072 to 0.6559 and
+validation F1 from 0.7157 to 0.6765. The separate tuning search selected the
+same parameter combination as the full-country model, so it did not recover
+the lost performance. Country is predictive in this experiment, but that does
+not establish that it is safe at booking creation: it may be completed later
+in the booking lifecycle.
 
 The requested direct outcome leaks and post-booking fields are absent from the
 prepared feature matrix. `ADR` and `EstTotalPrice` are retained on the stated
-assumption that they are quoted at booking creation. The current preprocessing
-fit scaling and category encoding on the entire legacy training partition
-before this script made its validation split and CV folds. Consequently these
-scores are provisional and may contain preprocessing leakage. Once the shared
-pipeline is available, preprocessing must be fitted within each CV fold and
-within the training portion only, followed by one evaluation on the official
-test partition.
+assumption that they are quoted at booking creation.
 
 ## Error analysis and pending work
 
-The current prepared CSVs do not retain raw booking rows or a reliable
-booking-level mapping, so false positives and false negatives cannot yet be
-described by booking characteristics. Complete that analysis against the
-official validation/test records after Member 2's loader and fixed split are
-available. Also pending: Member 1's classifier handoff, the official one-time
-test evaluation, the full preprocessing-plus-classifier artifact with its
-threshold, and final ROC/PR/confusion plots for the official split. The current
-validation plots and per-configuration metrics are in `outputs/`.
+The test error profile is saved in `outputs/classification_error_analysis.csv`.
+The model missed 408 cancellations (false negatives) and produced 1,226 false
+cancellation alerts (false positives). False negatives tend to have lower
+`LeadTime`, fewer nights, and more special requests; false positives tend to
+have higher `LeadTime`, higher price/estimated total, and more guests.
+These are aggregate feature means, not a row-level explanation.
+
+The saved artifact is `artifacts/classification_best.joblib`; it contains the
+fitted model, threshold, feature columns, model metadata, and Country option.
+Because this is a classification-local adapter, the artifact currently stores
+the preprocessed model rather than a raw-booking pipeline. Member 2's shared
+pipeline remains the final application integration handoff.
+
+The Member 1 handoff is
+`outputs/classification_member1_handoff.json`. It identifies the tuned
+classifier artifact, threshold, parameters, and the Logistic Regression setup
+for PCA/LDA comparisons.
