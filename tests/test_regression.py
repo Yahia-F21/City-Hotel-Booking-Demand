@@ -131,8 +131,7 @@ class TestResults(unittest.TestCase):
         tuned = self.results[(self.results["Config"] == "tuned")
                              & (self.results["Representation"] == "original")]
         methods = set(tuned["SearchMethod"].dropna())
-        self.assertTrue(methods <= {"GridSearchCV", "RandomizedSearchCV"})
-        self.assertIn("GridSearchCV", methods)
+        self.assertEqual(methods, {"RandomizedSearchCV"})
         self.assertIn("RandomizedSearchCV", methods)
 
     def test_exactly_one_selected_model_with_lowest_cv_mae(self):
