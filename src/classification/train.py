@@ -1,8 +1,8 @@
-"""Compare booking-cancellation classifiers on the prepared original split.
+"""Compare booking-cancellation classifiers on the classification-local split.
 
-The available 70/15/15 original split is used as a temporary Member 4 input.
-CV and tuning use training rows only, while validation rows are reserved for
-threshold selection. The test partition is intentionally not read here.
+The classification-local get_split() uses the fixed 70/15/15 split. CV and
+tuning use training rows only, while validation rows are reserved for threshold
+selection. The test partition is intentionally not used by this experiment.
 """
 
 import json
@@ -18,6 +18,11 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import joblib
+if __package__:
+    from .data import get_split
+else:
+    from data import get_split
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -36,22 +41,17 @@ from sklearn.model_selection import (
     StratifiedKFold,
     cross_validate,
 )
+from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CLASSIFICATION_DATA_DIR = (
-    PROJECT_ROOT
-    / "src"
-    / "data"
-    / "output data"
-    / "Classification data"
-    / "original data"
-)
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
 FIGURE_DIR = OUTPUT_DIR / "figures" / "classification"
 RESULTS_PATH = OUTPUT_DIR / "classification_results.csv"
 FEATURE_AUDIT_PATH = OUTPUT_DIR / "classification_feature_audit.csv"
+ERROR_ANALYSIS_PATH = OUTPUT_DIR / "classification_error_analysis.csv"
+ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "classification_best.joblib"
 
 RANDOM_STATE = 42
 TARGET = "IsCanceled"
@@ -68,70 +68,6 @@ FORBIDDEN_FEATURES = (
     "BookingChanges",
     "DaysInWaitingList",
 )
-
-
-def _read_splits() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
-    """Load the available training and validation partitions."""
-    train_features_path = (
-        CLASSIFICATION_DATA_DIR / "Classification train data original.csv"
-    )
-    train_target_path = (
-        CLASSIFICATION_DATA_DIR / "Classification train result original.csv"
-    )
-    validation_features_path = (
-        CLASSIFICATION_DATA_DIR / "Classification validation data original.csv"
-    )
-    validation_target_path = (
-        CLASSIFICATION_DATA_DIR / "Classification validation result original.csv"
-    )
-    paths = (
-        train_features_path,
-        train_target_path,
-        validation_features_path,
-        validation_target_path,
-    )
-    if not all(path.is_file() for path in paths):
-        raise FileNotFoundError(
-            "The temporary original classification split is incomplete; "
-            f"expected files in {CLASSIFICATION_DATA_DIR}."
-        )
-
-    X_train = pd.read_csv(train_features_path)
-    y_train = pd.read_csv(train_target_path)
-    X_validation = pd.read_csv(validation_features_path)
-    y_validation = pd.read_csv(validation_target_path)
-
-    for frame, name in (
-        (X_train, "training features"),
-        (X_validation, "validation features"),
-        (y_train, "training target"),
-        (y_validation, "validation target"),
-    ):
-        if frame.empty:
-            raise ValueError(f"Expected non-empty {name}.")
-    if list(y_train.columns) != [TARGET] or list(y_validation.columns) != [TARGET]:
-        raise ValueError("Expected a single IsCanceled target column in both targets.")
-    if len(X_train) != len(y_train) or len(X_validation) != len(y_validation):
-        raise ValueError("Feature and target row counts do not match.")
-    if list(X_train.columns) != list(X_validation.columns):
-        raise ValueError("Training and validation feature columns do not match.")
-
-    for X, name in ((X_train, "training"), (X_validation, "validation")):
-        non_numeric = X.select_dtypes(exclude="number").columns.tolist()
-        if non_numeric:
-            raise ValueError(f"{name} features must be numeric; found: {non_numeric}")
-        if not np.isfinite(X.to_numpy()).all():
-            raise ValueError(f"{name} features contain missing or non-finite values.")
-
-    y_train = y_train[TARGET]
-    y_validation = y_validation[TARGET]
-    for y, name in ((y_train, "training"), (y_validation, "validation")):
-        if set(y.unique()) != {0, 1}:
-            raise ValueError(
-                f"Expected binary target values 0 and 1 in {name}; "
-                f"found {sorted(y.unique())}."
-            )
-    return X_train, y_train.astype(int), X_validation, y_validation.astype(int)
 
 
 def _feature_audit(X: pd.DataFrame) -> pd.DataFrame:
@@ -378,49 +314,49 @@ def _run_model_comparisons(
     return rows
 
 
-def _run_country_ablation(
-    selected: dict[str, Any],
-    X_fit: pd.DataFrame,
-    y_fit: pd.Series,
-    X_validation: pd.DataFrame,
-    y_validation: pd.Series,
+def _run_tuned_country_excluded_random_forest(
     cv: StratifiedKFold,
-) -> dict[str, Any] | None:
-    country_columns = [column for column in X_fit if column.startswith("Country_")]
-    if not country_columns:
-        print("Country ablation skipped: no Country_* columns found.")
-        return None
-
-    X_fit_without_country = X_fit.drop(columns=country_columns)
-    X_validation_without_country = X_validation.drop(columns=country_columns)
-    estimator = selected["_estimator"]
-    start = time.perf_counter()
-    cv_result = cross_validate(
-        estimator,
-        X_fit_without_country,
-        y_fit,
+) -> dict[str, Any]:
+    """Tune Random Forest separately after removing all Country features."""
+    split = get_split(include_country=False)
+    spec = _model_specs()["random_forest"]
+    search = RandomizedSearchCV(
+        estimator=spec["estimator"],
+        param_distributions=spec["params"],
+        n_iter=SEARCH_ITERATIONS,
         scoring=PRIMARY_METRIC,
         cv=cv,
+        refit=True,
+        random_state=RANDOM_STATE,
         n_jobs=SEARCH_JOBS,
+        pre_dispatch=SEARCH_JOBS,
         return_train_score=False,
+        error_score="raise",
     )
-    cv_wall_time = time.perf_counter() - start
-    return _fit_evaluate_configuration(
-        name=selected["Model"],
-        configuration="country_excluded_ablation",
-        estimator=estimator,
-        X_fit=X_fit_without_country,
-        y_fit=y_fit,
-        X_validation=X_validation_without_country,
-        y_validation=y_validation,
+
+    start = time.perf_counter()
+    search.fit(split.X_train, split.y_train)
+    search_wall_time = time.perf_counter() - start
+    best_index = search.best_index_
+    row = _fit_evaluate_configuration(
+        name="random_forest",
+        configuration="tuned_country_excluded",
+        estimator=search.best_estimator_,
+        X_fit=split.X_train,
+        y_fit=split.y_train,
+        X_validation=split.X_validation,
+        y_validation=split.y_validation,
         cv=cv,
-        cv_mean=float(np.mean(cv_result["test_score"])),
-        cv_std=float(np.std(cv_result["test_score"], ddof=1)),
-        cv_wall_time=cv_wall_time,
-        mean_fold_fit_time=float(np.mean(cv_result["fit_time"])),
-        best_params=json.loads(selected["BestParams"]),
-        selected_for_primary_comparison=False,
+        cv_mean=float(search.cv_results_["mean_test_score"][best_index]),
+        cv_std=float(search.cv_results_["std_test_score"][best_index]),
+        cv_wall_time=search_wall_time,
+        mean_fold_fit_time=float(search.cv_results_["mean_fit_time"][best_index]),
+        best_params=search.best_params_,
+        selected_for_primary_comparison=True,
     )
+    row["_include_country"] = False
+    row["_test_split"] = split
+    return row
 
 
 def _save_confusion_matrices(rows: list[dict[str, Any]], y_validation: pd.Series) -> None:
@@ -450,6 +386,27 @@ def _save_confusion_matrices(rows: list[dict[str, Any]], y_validation: pd.Series
     plt.close(fig)
 
 
+def _save_test_confusion_matrix(
+    y_test: pd.Series,
+    predictions: np.ndarray,
+) -> None:
+    matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
+    fig, ax = plt.subplots(figsize=(6, 5))
+    image = ax.imshow(matrix, cmap="Blues")
+    ax.set_title("Final test confusion matrix")
+    ax.set_xticks([0, 1], labels=["Not canceled", "Canceled"])
+    ax.set_yticks([0, 1], labels=["Not canceled", "Canceled"])
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual")
+    for i in range(2):
+        for j in range(2):
+            ax.text(j, i, str(matrix[i, j]), ha="center", va="center")
+    fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "confusion_matrix_test.png", dpi=180)
+    plt.close(fig)
+
+
 def _save_curves(rows: list[dict[str, Any]], y_validation: pd.Series) -> None:
     fig, ax = plt.subplots(figsize=(8, 6))
     for row in rows:
@@ -476,8 +433,111 @@ def _save_curves(rows: list[dict[str, Any]], y_validation: pd.Series) -> None:
     plt.close(fig)
 
 
+def _save_test_curves(
+    y_test: pd.Series,
+    probabilities: np.ndarray,
+    model_name: str,
+) -> None:
+    fpr, tpr, _ = roc_curve(y_test, probabilities)
+    roc_auc = roc_auc_score(y_test, probabilities)
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.plot(fpr, tpr, label=f"{model_name} (AUC {roc_auc:.3f})")
+    ax.plot([0, 1], [0, 1], "k--", linewidth=1)
+    ax.set(title="Final test ROC curve", xlabel="False positive rate", ylabel="True positive rate")
+    ax.legend()
+    ax.grid(alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "roc_curve_test.png", dpi=180)
+    plt.close(fig)
+
+    precision, recall, _ = precision_recall_curve(y_test, probabilities)
+    average_precision = average_precision_score(y_test, probabilities)
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.plot(recall, precision, label=f"{model_name} (AP {average_precision:.3f})")
+    ax.axhline(float(y_test.mean()), color="k", linestyle="--", linewidth=1, label="Positive prevalence")
+    ax.set(title="Final test precision-recall curve", xlabel="Recall", ylabel="Precision")
+    ax.legend()
+    ax.grid(alpha=0.2)
+    fig.tight_layout()
+    fig.savefig(FIGURE_DIR / "pr_curve_test.png", dpi=180)
+    plt.close(fig)
+
+
+def _test_metrics(
+    selected: dict[str, Any],
+    y_test: pd.Series,
+    probabilities: np.ndarray,
+) -> dict[str, Any]:
+    threshold = selected["DecisionThreshold"]
+    predictions = (probabilities >= threshold).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_test, predictions, labels=[0, 1]).ravel()
+    return {
+        "EvaluationSplit": "test",
+        "DataSource": "classification_local_get_split",
+        "Model": selected["Model"],
+        "Configuration": selected["Configuration"],
+        "PrimaryMetric": PRIMARY_METRIC,
+        "CVF1Mean": selected["CVF1Mean"],
+        "CVF1Std": selected["CVF1Std"],
+        "CVWallTimeSeconds": selected["CVWallTimeSeconds"],
+        "MeanFoldFitTimeSeconds": selected["MeanFoldFitTimeSeconds"],
+        "ValidationFitTimeSeconds": selected["ValidationFitTimeSeconds"],
+        "BestParams": selected["BestParams"],
+        "SelectedForPrimaryComparison": True,
+        "ValidationAccuracy": selected["ValidationAccuracy"],
+        "ValidationPrecision": selected["ValidationPrecision"],
+        "ValidationRecall": selected["ValidationRecall"],
+        "ValidationF1": selected["ValidationF1"],
+        "ValidationROCAUC": selected["ValidationROCAUC"],
+        "ValidationPRAUC": selected["ValidationPRAUC"],
+        "DecisionThreshold": threshold,
+        "TestAccuracy": float(accuracy_score(y_test, predictions)),
+        "TestPrecision": float(precision_score(y_test, predictions, zero_division=0)),
+        "TestRecall": float(recall_score(y_test, predictions, zero_division=0)),
+        "TestF1": float(f1_score(y_test, predictions, zero_division=0)),
+        "TestROCAUC": float(roc_auc_score(y_test, probabilities)),
+        "TestPRAUC": float(average_precision_score(y_test, probabilities)),
+        "TN": int(tn),
+        "FP": int(fp),
+        "FN": int(fn),
+        "TP": int(tp),
+    }
+
+
+def _save_error_analysis(
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+    predictions: np.ndarray,
+) -> None:
+    actual = y_test.to_numpy()
+    false_negative = (actual == 1) & (predictions == 0)
+    false_positive = (actual == 0) & (predictions == 1)
+    rows = []
+    for feature in X_test.columns:
+        values = X_test[feature].to_numpy()
+        rows.append(
+            {
+                "Feature": feature,
+                "FalseNegativeMean": float(np.mean(values[false_negative]))
+                if false_negative.any()
+                else np.nan,
+                "FalsePositiveMean": float(np.mean(values[false_positive]))
+                if false_positive.any()
+                else np.nan,
+                "AllTestMean": float(np.mean(values)),
+                "FalseNegativeCount": int(false_negative.sum()),
+                "FalsePositiveCount": int(false_positive.sum()),
+            }
+        )
+    pd.DataFrame(rows).to_csv(ERROR_ANALYSIS_PATH, index=False)
+
+
 def main() -> None:
-    X_fit, y_fit, X_validation, y_validation = _read_splits()
+    split = get_split(include_country=True)
+    X_fit = split.X_train
+    y_fit = split.y_train
+    X_validation = split.X_validation
+    y_validation = split.y_validation
     feature_audit = _feature_audit(X_fit)
     cv = StratifiedKFold(n_splits=CV_SPLITS, shuffle=True, random_state=RANDOM_STATE)
 
@@ -486,23 +546,72 @@ def main() -> None:
         rows,
         key=lambda row: (row["CVF1Mean"], -row["CVF1Std"], -row["CVWallTimeSeconds"]),
     )
-    ablation = _run_country_ablation(
-        selected, X_fit, y_fit, X_validation, y_validation, cv
+    country_excluded = _run_tuned_country_excluded_random_forest(cv)
+    rows.append(country_excluded)
+    selected = max(
+        rows,
+        key=lambda row: (row["CVF1Mean"], -row["CVF1Std"], -row["CVWallTimeSeconds"]),
     )
-    if ablation is not None:
-        rows.append(ablation)
 
     FIGURE_DIR.mkdir(parents=True, exist_ok=True)
     _save_confusion_matrices(rows, y_validation)
     _save_curves(rows, y_validation)
 
-    report_rows = [{key: value for key, value in row.items() if not key.startswith("_")} for row in rows]
+    report_rows = [
+        {key: value for key, value in row.items() if not key.startswith("_")}
+        for row in rows
+    ]
     results = pd.DataFrame(report_rows)
     results.insert(0, "EvaluationSplit", "validation")
-    results.insert(1, "DataSource", "preprocessed_original_70_15_15_split")
+    results.insert(1, "DataSource", "classification_local_get_split")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS_PATH, index=False)
     feature_audit.to_csv(FEATURE_AUDIT_PATH, index=False)
+
+    include_country = selected.get("_include_country", True)
+    final_split = (
+        split
+        if include_country
+        else country_excluded["_test_split"]
+    )
+    final_estimator = clone(selected["_estimator"])
+    final_estimator.fit(
+        pd.concat([final_split.X_train, final_split.X_validation]),
+        pd.concat([final_split.y_train, final_split.y_validation]),
+    )
+    test_probabilities = final_estimator.predict_proba(final_split.X_test)[:, 1]
+    test_predictions = (
+        test_probabilities >= selected["DecisionThreshold"]
+    ).astype(int)
+    test_row = _test_metrics(selected, final_split.y_test, test_probabilities)
+    results = pd.concat([results, pd.DataFrame([test_row])], ignore_index=True)
+    results.to_csv(RESULTS_PATH, index=False)
+
+    _save_test_confusion_matrix(final_split.y_test, test_predictions)
+    _save_test_curves(
+        final_split.y_test,
+        test_probabilities,
+        selected["Model"],
+    )
+    _save_error_analysis(
+        final_split.X_test,
+        final_split.y_test,
+        test_predictions,
+    )
+
+    ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {
+            "model": final_estimator,
+            "threshold": float(selected["DecisionThreshold"]),
+            "feature_columns": list(final_split.X_test.columns),
+            "include_country": include_country,
+            "model_name": selected["Model"],
+            "configuration": selected["Configuration"],
+            "target": TARGET,
+        },
+        ARTIFACT_PATH,
+    )
 
     print("\nProvisional validation comparison (selection by mean 5-fold CV F1):")
     print(
@@ -518,20 +627,26 @@ def main() -> None:
             ]
         ].to_string(index=False)
     )
-    if ablation is not None:
-        print(
-            "\nCountry ablation for selected configuration: "
-            f"CV F1 {selected['CVF1Mean']:.4f} -> {ablation['CVF1Mean']:.4f}; "
-            f"validation F1 {selected['ValidationF1']:.4f} -> "
-            f"{ablation['ValidationF1']:.4f}."
-        )
+    print(
+        "\nCountry comparison: "
+        f"full-country tuned CV F1={rows[3]['CVF1Mean']:.4f}; "
+        f"no-country tuned CV F1={country_excluded['CVF1Mean']:.4f}."
+    )
+    print(
+        "\nFinal test metrics:"
+        f" accuracy={test_row['TestAccuracy']:.4f},"
+        f" precision={test_row['TestPrecision']:.4f},"
+        f" recall={test_row['TestRecall']:.4f},"
+        f" F1={test_row['TestF1']:.4f},"
+        f" ROC-AUC={test_row['TestROCAUC']:.4f},"
+        f" PR-AUC={test_row['TestPRAUC']:.4f}."
+    )
     print(f"\nResults: {RESULTS_PATH}")
     print(f"Feature audit: {FEATURE_AUDIT_PATH}")
+    print(f"Error analysis: {ERROR_ANALYSIS_PATH}")
+    print(f"Artifact: {ARTIFACT_PATH}")
     print(f"Validation figures: {FIGURE_DIR}")
-    print(
-        "Not performed: official test evaluation, final artifact save, raw-booking "
-        "error analysis, and shared-pipeline integration."
-    )
+    print("Shared-pipeline integration remains a Member 2 handoff.")
 
 
 if __name__ == "__main__":
