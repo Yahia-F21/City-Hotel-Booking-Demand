@@ -143,7 +143,7 @@ def build_pipeline(model_name: str, data: RegressionData, params: dict | None = 
     The preprocessor is a fresh copy of preprocessing_regression.py's
     scaler + one-hot encoder, so it is fitted only on whatever rows the
     pipeline is trained on (a CV training fold, or the training split).
-    ``params`` are plain model params (e.g. {'alpha': 1.0}).
+    ``params`` are plain model params (e.g. {'n_neighbors': 7}).
     ``pca=True`` inserts a PCA step between the preprocessor and the model;
     like the preprocessor, it is fitted only on the training rows of each fit.
     """
