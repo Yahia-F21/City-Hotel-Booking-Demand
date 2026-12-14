@@ -1,0 +1,6 @@
+Cluster,SegmentName,Count,SharePct,MedianLeadTime,MeanLeadTime,MedianNights,MeanWeekendSharePct,MeanGuests,HasKidsPct,MeanSpecialRequests,RepeatedGuestPct,HasParkingPct,TopMarketSegment,TopCustomerType,PeakArrivalMonth,PostHocMedianADR,PostHocMeanADR,PostHocCancelRatePct,PostHocMeanPrevCancellations
+0,Family & Large-Party Stays,6291,11.86,76.0,93.1,3.0,24.4,3.31,53.7,0.52,0.2,4.2,Online TA,Transient,August,154.0,158.97,43.3,0.004
+1,High-Engagement Custom Planners,7369,13.89,69.0,92.5,3.0,24.6,2.25,15.6,2.25,1.1,4.4,Online TA,Transient,August,118.0,121.93,21.6,0.018
+2,Advance Standard Leisure Stays,21829,41.15,89.0,109.6,4.0,25.9,1.86,1.1,0.41,0.4,1.9,Online TA,Transient,August,97.02,100.99,36.7,0.026
+3,Last-Minute Weekday & Business Stays,11378,21.45,8.0,24.8,1.0,1.4,1.62,2.1,0.49,8.8,5.5,Online TA,Transient,March,98.0,103.04,20.3,0.078
+4,Short-Notice Weekend Getaways,6175,11.64,16.0,31.9,2.0,80.9,1.76,3.7,0.55,5.9,4.0,Online TA,Transient,May,99.0,104.79,22.4,0.045

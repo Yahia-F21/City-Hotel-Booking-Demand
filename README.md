@@ -96,10 +96,21 @@ This entry file is the main project launcher and can later be extended to call t
 - Build classification models for booking-related target variables
 - Evaluate using accuracy, precision, recall, F1, and confusion matrix
 
-### 5. Clustering
-- Run unsupervised clustering on booking behavior patterns
-- Compare cluster counts using silhouette score and Davies-Bouldin index
-- Visualize clusters with PCA
+### 5. Clustering (Task C — Complete)
+- Leakage-free booking-behaviour feature set (`LeadTime`, `TotalNights`, `WeekendShare`, `TotalGuests`, `HasKids`, `IsRepeatedGuest`, `HasParking`, `TotalOfSpecialRequests`, `MarketSegment`, `CustomerType`), strictly excluding `IsCanceled`, `ReservationStatus`, `ReservationStatusDate`, `AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`, `PreviousCancellations`, and `ADR`.
+- Balanced mixed-type preprocessing + PCA retaining >= 90% variance, saved to `artifacts/clustering_preprocessor.joblib`.
+- Baseline vs. tuned comparison across **4 clustering algorithms** (`K-Means`, `Agglomerative`, `GMM`, `DBSCAN`) scored on the same fixed 10,000-row evaluation sample using Silhouette, Davies-Bouldin, Calinski-Harabasz, and multi-seed ARI stability.
+- Includes PCA scree plot, K-Means elbow/silhouette curves, truncated hierarchical dendrogram, GMM BIC plot, DBSCAN k-distance plot, 2D PCA comparison, and post-hoc business segment profiling.
+
+Run Task C via the CLI:
+
+```bash
+python main.py cluster --prepare            # Build clustering data, PCA scree plot & saved preprocessor
+python main.py cluster --algorithm all      # Run all 4 algorithms (baseline + tuning), plots & interpretation
+python main.py cluster --algorithm kmeans   # Run a single algorithm (kmeans | agglomerative | gmm | dbscan)
+python main.py cluster --view               # View saved comparison, configs & segment profiles (no retraining)
+python main.py cluster --assign             # Assign a new booking to a segment using saved artifacts
+```
 
 ### 6. Model comparison and tuning
 - Compare baseline models
