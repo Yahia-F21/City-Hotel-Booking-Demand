@@ -1,4 +1,8 @@
+"""Milestone 1 untuned baseline (Linear Regression) for ADR.
 
+Reports on the VALIDATION split: the test split is reserved for the single
+final evaluation in src/regression/train.py (Milestone 2).
+"""
 
 import os
 from pathlib import Path
@@ -18,7 +22,14 @@ REGRESSION_DATA_DIR = PROJECT_ROOT / "src" / "data" / "output data" / "Regressio
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "regression_baseline_results.csv"
 RANDOM_STATE = 42
 TARGET = "ADR"
-POST_BOOKING_FEATURES = ("IsCanceled",)
+POST_BOOKING_FEATURES = (
+    "IsCanceled",
+    "ReservationStatus",
+    "ReservationStatusDate",
+    "AssignedRoomType",
+    "BookingChanges",
+    "DaysInWaitingList",
+)
 
 
 def load_features(path: Path) -> pd.DataFrame:
@@ -54,20 +65,20 @@ def load_target(path: Path) -> pd.Series:
 
 
 def main() -> None:
-    """Fit a linear regression baseline and save held-out test metrics."""
+    """Fit a linear regression baseline and save validation metrics."""
     X_train = load_features(REGRESSION_DATA_DIR / "Regression train data.csv")
-    X_test = load_features(REGRESSION_DATA_DIR / "Regression test data.csv")
+    X_val = load_features(REGRESSION_DATA_DIR / "Regression validation data.csv")
     y_train = load_target(REGRESSION_DATA_DIR / "Regression train result.csv")
-    y_test = load_target(REGRESSION_DATA_DIR / "Regression test result.csv")
+    y_val = load_target(REGRESSION_DATA_DIR / "Regression validation result.csv")
 
-    if list(X_train.columns) != list(X_test.columns):
-        raise ValueError("Training and test feature columns do not match.")
-    if len(X_train) != len(y_train) or len(X_test) != len(y_test):
+    if list(X_train.columns) != list(X_val.columns):
+        raise ValueError("Training and validation feature columns do not match.")
+    if len(X_train) != len(y_train) or len(X_val) != len(y_val):
         raise ValueError("Feature and target row counts do not match.")
 
     model = LinearRegression()
     model.fit(X_train, y_train)
-    predictions = model.predict(X_test)
+    predictions = model.predict(X_val)
 
     results = pd.DataFrame(
         [
@@ -76,12 +87,13 @@ def main() -> None:
                 "Target": TARGET,
                 "PredictionTime": "At booking creation",
                 "TrainingSamples": len(X_train),
-                "TestSamples": len(X_test),
+                "EvaluatedOn": "validation",
+                "ValidationSamples": len(X_val),
                 "FeatureCount": X_train.shape[1],
                 "ExcludedFeatures": ", ".join(POST_BOOKING_FEATURES),
-                "MAE": mean_absolute_error(y_test, predictions),
-                "RMSE": np.sqrt(mean_squared_error(y_test, predictions)),
-                "R2": r2_score(y_test, predictions),
+                "MAE": mean_absolute_error(y_val, predictions),
+                "RMSE": np.sqrt(mean_squared_error(y_val, predictions)),
+                "R2": r2_score(y_val, predictions),
             }
         ]
     )

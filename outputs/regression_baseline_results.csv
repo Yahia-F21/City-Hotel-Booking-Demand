@@ -1,2 +1,2 @@
-Model,Target,PredictionTime,TrainingSamples,TestSamples,FeatureCount,ExcludedFeatures,MAE,RMSE,R2
-LinearRegression,ADR,At booking creation,41856,10464,68,IsCanceled,16.246489061560467,22.863017285454045,0.6693185829116832
+Model,Target,PredictionTime,TrainingSamples,EvaluatedOn,ValidationSamples,FeatureCount,ExcludedFeatures,MAE,RMSE,R2
+LinearRegression,ADR,At booking creation,36624,validation,7848,67,"IsCanceled, ReservationStatus, ReservationStatusDate, AssignedRoomType, BookingChanges, DaysInWaitingList",18.54151109389739,24.80167675857537,0.6115975075320044
