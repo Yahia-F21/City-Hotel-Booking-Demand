@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>City Hotel ML Studio — CSE382 Real-Time Prediction & Analytics</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #111827;
+      --bg-card: #151f33;
+      --bg-input: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.30);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-soft: #cbd5e1;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --shadow: 0 14px 34px rgba(2, 6, 23, 0.45);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(15, 23, 42, 0.20);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #334155;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 12px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      box-shadow: 0 6px 16px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 {
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons & Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-soft);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--text); }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 25%, transparent);
+    }
+    .dot.warn {
+      background: var(--amber);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 25%, transparent);
+    }
+    .dot.pulse { animation: pulseDot 1.8s infinite; }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.72; }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* Navigation Tabs */
+    .nav-wrap {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 0 22px;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-wrap::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      position: relative;
+      padding: 11px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); }
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 22px 48px;
+    }
+    .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+    .badge.green {
+      background: color-mix(in srgb, var(--emerald) 16%, transparent);
+      color: var(--emerald);
+      border-color: color-mix(in srgb, var(--emerald) 35%, transparent);
+    }
+    .badge.amber {
+      background: color-mix(in srgb, var(--amber) 16%, transparent);
+      color: var(--amber);
+      border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+    }
+    .badge.rose {
+      background: color-mix(in srgb, var(--rose) 16%, transparent);
+      color: var(--rose);
+      border-color: color-mix(in srgb, var(--rose) 35%, transparent);
+    }
+    .badge.purple {
+      background: color-mix(in srgb, var(--accent-2) 18%, transparent);
+      color: var(--accent-2);
+      border-color: color-mix(in srgb, var(--accent-2) 35%, transparent);
+    }
+
+    /* Predictor Toolbar */
+    .preset-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      padding: 13px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .presets-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .preset-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+    .preset-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-soft);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .preset-chip:hover, .preset-chip.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--text);
+    }
+    .live-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Toggle Switch */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 21px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      transition: background 0.18s ease;
+      display: inline-block;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2.5px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s ease;
+    }
+    input[type="checkbox"]:checked + .switch { background: var(--emerald); }
+    input[type="checkbox"]:checked + .switch::after { transform: translateX(16px); }
+    .sr-only { position: absolute; opacity: 0; width: 0; height: 0; }
+
+    /* Predictor 2-Column Grid */
+    .predictor-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1060px) {
+      .predictor-grid { grid-template-columns: 1fr; }
+    }
+
+    .form-stack { display: flex; flex-direction: column; gap: 16px; }
+    .results-stack {
+      position: sticky;
+      top: 104px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    @media (max-width: 1060px) {
+      .results-stack { position: static; }
+    }
+
+    /* Form Controls */
+    .fields-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px 16px;
+    }
+    .fields-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 640px) {
+      .fields-grid, .fields-grid.cols-3 { grid-template-columns: 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.span-2 { grid-column: span 2; }
+    @media (max-width: 640px) { .field.span-2 { grid-column: span 1; } }
+    .field-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 12.2px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .field-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 13.2px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    select:focus, input[type="number"]:focus { border-color: var(--accent); }
+
+    /* Telemetry Strip */
+    .telemetry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 15px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--emerald) 10%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--emerald) 28%, transparent);
+      font-size: 12.5px;
+      flex-wrap: wrap;
+    }
+    .telemetry.busy {
+      background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+      border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+    .telemetry.error {
+      background: color-mix(in srgb, var(--rose) 12%, var(--bg-card));
+      border-color: color-mix(in srgb, var(--rose) 35%, transparent);
+      color: var(--rose);
+    }
+
+    /* Prediction Cards */
+    .adr-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 4px 0 12px;
+    }
+    .adr-price {
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .adr-unit { font-size: 14px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
+    .adr-total-box {
+      text-align: right;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .adr-total-box .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .adr-total-box .val { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .adr-scale-wrap { margin: 8px 0 12px; }
+    .adr-scale-bar {
+      position: relative;
+      height: 8px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #10b981 0%, #38bdf8 42%, #f59e0b 74%, #f43f5e 100%);
+      opacity: 0.88;
+    }
+    .adr-marker {
+      position: absolute;
+      top: -4px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent-2);
+      transform: translateX(-50%);
+      transition: left 0.25s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+    .adr-scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Cancellation Gauge */
+    .cancel-layout {
+      display: grid;
+      grid-template-columns: 168px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 520px) {
+      .cancel-layout { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    }
+    .gauge-box { position: relative; width: 164px; height: 100px; }
+    .gauge-box svg { width: 164px; height: 100px; overflow: visible; }
+    .gauge-pct {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 6px;
+      text-align: center;
+      font-size: 25px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .gauge-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: -2px;
+    }
+    .verdict-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+    .meta-foot {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      font-size: 11.8px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Clustering Result Card */
+    .seg-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .seg-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    @media (max-width: 520px) { .seg-kpis { grid-template-columns: repeat(2, 1fr); } }
+    .mini-kpi {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .mini-kpi .k { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .mini-kpi .v { font-size: 14.5px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .action-callout {
+      margin-top: 10px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border-left: 3.5px solid var(--emerald);
+      background: color-mix(in srgb, var(--emerald) 10%, var(--bg-input));
+      font-size: 12.8px;
+      color: var(--text-soft);
+    }
+    .action-callout strong { color: var(--emerald); }
+
+    /* History Strip */
+    .history-list { display: flex; flex-direction: column; gap: 7px; }
+    .history-item {
+      display: grid;
+      grid-template-columns: 58px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12.2px;
+    }
+    .history-time { font-family: var(--font-mono); color: var(--text-muted); font-size: 11px; }
+    .history-nums { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+    /* KPI Grids & Section Layouts */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-card .k-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .kpi-card .k-val { font-size: 25px; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-card .k-sub { font-size: 11.8px; color: var(--text-muted); }
+
+    .hero-banner {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--bg-card)), color-mix(in srgb, var(--accent-2) 14%, var(--bg-card)));
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .hero-banner h2 { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+    .hero-banner p { font-size: 13.2px; color: var(--text-soft); max-width: 780px; }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      white-space: nowrap;
+    }
+    thead th {
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-soft);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    tbody tr.highlight-row td {
+      background: color-mix(in srgb, var(--emerald) 11%, transparent);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Figures Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 520px) { .gallery-grid { grid-template-columns: 1fr; } }
+    .fig-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+      box-shadow: var(--shadow);
+    }
+    .fig-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .fig-img-wrap {
+      background: #ffffff;
+      padding: 8px;
+      display: grid;
+      place-items: center;
+      min-height: 210px;
+    }
+    .fig-img-wrap img {
+      width: 100%;
+      height: 245px;
+      object-fit: contain;
+      display: block;
+    }
+    .fig-caption {
+      padding: 11px 14px;
+      font-size: 12.8px;
+      font-weight: 600;
+      color: var(--text-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .fig-caption span.zoom-hint { font-size: 11px; color: var(--accent); font-weight: 600; }
+
+    /* Persona Cards */
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 15px;
+      margin-bottom: 22px;
+    }
+    .persona-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .persona-card p { font-size: 12.6px; color: var(--text-soft); }
+
+    .section-gap { margin-bottom: 22px; }
+    .section-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      margin: 22px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-box.lightbox {
+      max-width: 1120px;
+      padding: 16px 18px;
+    }
+    .lightbox-img-box {
+      background: #fff;
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    .lightbox-img-box img {
+      max-width: 100%;
+      max-height: 75vh;
+      object-fit: contain;
+    }
+    .artifact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      margin-bottom: 9px;
+      flex-wrap: wrap;
+    }
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 120;
+      padding: 12px 16px;
+      border-radius: 11px;
+      background: var(--bg-elev);
+      border: 1px solid var(--emerald);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      display: none;
+      max-width: 420px;
+    }
+    .toast.show { display: block; animation: fadeIn 0.2s ease; }
+
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--text-muted); font-size: 12.5px; }
+  </style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-icon">H2</div>
+      <div>
+        <h1>City Hotel Booking Demand — ML Studio</h1>
+        <div class="sub">CSE382 End-to-End System • Regression (ADR) • Classification (IsCanceled) • Clustering (Segments)</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="artifactStatusBtn" class="pill" title="Inspect & manage saved .joblib artifacts">
+        <span id="artifactDot" class="dot"></span>
+        <span id="artifactStatusText">Checking artifacts…</span>
+      </button>
+      <button id="themeToggleBtn" class="pill" title="Toggle dark / light theme">
+        <span id="themeIcon">☀️</span>
+        <span id="themeLabel">Light</span>
+      </button>
+    </div>
+  </div>
+  <nav class="nav-wrap" role="tablist">
+    <button class="tab-btn active" data-tab="predictor" role="tab">⚡ Real-Time Predictor</button>
+    <button class="tab-btn" data-tab="eda" role="tab">📊 Dataset &amp; EDA</button>
+    <button class="tab-btn" data-tab="regression" role="tab">📈 Regression (ADR)</button>
+    <button class="tab-btn" data-tab="classification" role="tab">🛡️ Classification (Cancel)</button>
+    <button class="tab-btn" data-tab="pcalda" role="tab">🔬 PCA &amp; LDA (Sec. 9)</button>
+    <button class="tab-btn" data-tab="clustering" role="tab">🧩 Clustering (Segments)</button>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- ==================== TAB 1: REAL-TIME PREDICTOR ==================== -->
+  <section id="tab-predictor" class="tab-panel active">
+    <div class="preset-bar">
+      <div class="presets-group">
+        <span class="preset-label">Quick Presets:</span>
+        <button class="preset-chip active" data-preset="family">👨‍👩‍👧‍👦 Summer Family</button>
+        <button class="preset-chip" data-preset="business">💼 Last-Minute Business</button>
+        <button class="preset-chip" data-preset="groupRisk">⚠️ High-Risk Group</button>
+        <button class="preset-chip" data-preset="planner">⭐ High-Engagement Planner</button>
+        <button class="preset-chip" data-preset="weekend">🥂 Weekend Couple</button>
+      </div>
+      <div class="live-controls">
+        <label class="switch-wrap" title="Automatically predict as you drag sliders or change fields">
+          <input type="checkbox" id="autoPredictToggle" class="sr-only" checked />
+          <span class="switch"></span>
+          <span>Live Auto-Predict</span>
+        </label>
+        <button id="predictNowBtn" class="btn btn-primary btn-sm">▶ Predict Now</button>
+      </div>
+    </div>
+
+    <div class="predictor-grid">
+      <!-- LEFT: INTERACTIVE BOOKING INPUTS -->
+      <div class="form-stack">
+        <!-- Group 1: Timing & Stay -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📅 Timing &amp; Stay Duration</div>
+            <span id="staySummaryBadge" class="badge">3 nights • 3 guests</span>
+          </div>
+          <div class="fields-grid">
+            <div class="field span-2">
+              <div class="field-top">
+                <label for="LeadTime">Lead Time (days booked before arrival)</label>
+                <span id="val-LeadTime" class="field-val">45 days</span>
+              </div>
+              <input type="range" id="LeadTime" min="0" max="450" step="1" value="45" />
+            </div>
+
+            <div class="field">
+              <label for="ArrivalDateMonth">Arrival Month</label>
+              <select id="ArrivalDateMonth">
+                <option>January</option><option>February</option><option>March</option>
+                <option>April</option><option>May</option><option>June</option>
+                <option>July</option><option selected>August</option><option>September</option>
+                <option>October</option><option>November</option><option>December</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ArrivalDateYear">Arrival Year</label>
+              <select id="ArrivalDateYear">
+                <option value="2015">2015</option>
+                <option value="2016">2016</option>
+                <option value="2017" selected>2017</option>
+                <option value="2018">2018</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="ArrivalDateDayOfMonth">Day of Month</label>
+                <span id="val-ArrivalDateDayOfMonth" class="field-val">12</span>
+              </div>
+              <input type="range" id="ArrivalDateDayOfMonth" min="1" max="31" step="1" value="12" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="StaysInWeekNights">Week Nights (Mon–Fri)</label>
+                <span id="val-StaysInWeekNights" class="field-val">2</span>
+              </div>
+              <input type="range" id="StaysInWeekNights" min="0" max="14" step="1" value="2" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="StaysInWeekendNights">Weekend Nights (Sat–Sun)</label>
+                <span id="val-StaysInWeekendNights" class="field-val">1</span>
+              </div>
+              <input type="range" id="StaysInWeekendNights" min="0" max="6" step="1" value="1" />
+            </div>
+
+            <div class="field">
+              <label for="ReservedRoomType">Reserved Room Type</label>
+              <select id="ReservedRoomType">
+                <option value="A" selected>Room A (Standard)</option>
+                <option value="B">Room B</option>
+                <option value="C">Room C</option>
+                <option value="D">Room D (Superior / Family)</option>
+                <option value="E">Room E (Executive)</option>
+                <option value="F">Room F (Suite)</option>
+                <option value="G">Room G (Premium Suite)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 2: Guests & Preferences -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">👥 Guest Composition &amp; Preferences</div>
+          </div>
+          <div class="fields-grid cols-3">
+            <div class="field">
+              <div class="field-top">
+                <label for="Adults">Adults</label>
+                <span id="val-Adults" class="field-val">2</span>
+              </div>
+              <input type="range" id="Adults" min="0" max="6" step="1" value="2" />
+            </div>
+            <div class="field">
+              <div class="field-top">
+                <label for="Children">Children</label>
+                <span id="val-Children" class="field-val">1</span>
+              </div>
+              <input type="range" id="Children" min="0" max="5" step="1" value="1" />
+            </div>
+            <div class="field">
+              <div class="field-top">
+                <label for="Babies">Babies</label>
+                <span id="val-Babies" class="field-val">0</span>
+              </div>
+              <input type="range" id="Babies" min="0" max="3" step="1" value="0" />
+            </div>
+
+            <div class="field">
+              <label for="Meal">Meal Plan</label>
+              <select id="Meal">
+                <option value="BB" selected>BB (Bed &amp; Breakfast)</option>
+                <option value="HB">HB (Half Board)</option>
+                <option value="FB">FB (Full Board)</option>
+                <option value="SC">SC (Self Catering / No Meal)</option>
+                <option value="Undefined">Undefined</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="Country">Guest Country (ISO-3)</label>
+              <select id="Country">
+                <option value="PRT" selected>PRT (Portugal)</option>
+                <option value="GBR">GBR (United Kingdom)</option>
+                <option value="FRA">FRA (France)</option>
+                <option value="ESP">ESP (Spain)</option>
+                <option value="DEU">DEU (Germany)</option>
+                <option value="ITA">ITA (Italy)</option>
+                <option value="IRL">IRL (Ireland)</option>
+                <option value="BEL">BEL (Belgium)</option>
+                <option value="BRA">BRA (Brazil)</option>
+                <option value="NLD">NLD (Netherlands)</option>
+                <option value="USA">USA (United States)</option>
+                <option value="CHE">CHE (Switzerland)</option>
+                <option value="AUT">AUT (Austria)</option>
+                <option value="CHN">CHN (China)</option>
+                <option value="SWE">SWE (Sweden)</option>
+                <option value="unknown">Other / Unknown</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="TotalOfSpecialRequests">Special Requests</label>
+                <span id="val-TotalOfSpecialRequests" class="field-val">1</span>
+              </div>
+              <input type="range" id="TotalOfSpecialRequests" min="0" max="5" step="1" value="1" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 3: Channel, Deposit & History -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🏷️ Booking Channel, Policy &amp; History</div>
+          </div>
+          <div class="fields-grid cols-3">
+            <div class="field">
+              <label for="MarketSegment">Market Segment</label>
+              <select id="MarketSegment">
+                <option value="Online TA" selected>Online TA</option>
+                <option value="Offline TA/TO">Offline TA/TO</option>
+                <option value="Direct">Direct</option>
+                <option value="Groups">Groups</option>
+                <option value="Corporate">Corporate</option>
+                <option value="Complementary">Complementary</option>
+                <option value="Aviation">Aviation</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="DistributionChannel">Distribution Channel</label>
+              <select id="DistributionChannel">
+                <option value="TA/TO" selected>TA/TO</option>
+                <option value="Direct">Direct</option>
+                <option value="Corporate">Corporate</option>
+                <option value="GDS">GDS</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="CustomerType">Customer Type</label>
+              <select id="CustomerType">
+                <option value="Transient" selected>Transient</option>
+                <option value="Transient-Party">Transient-Party</option>
+                <option value="Contract">Contract</option>
+                <option value="Group">Group</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="DepositType">Deposit Type</label>
+              <select id="DepositType">
+                <option value="No Deposit" selected>No Deposit</option>
+                <option value="Non Refund">Non Refund</option>
+                <option value="Refundable">Refundable</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="Agent">Booking Agent ID</label>
+              <select id="Agent">
+                <option value="9" selected>Agent 9 (Top Online TA)</option>
+                <option value="1">Agent 1 (Group Operator)</option>
+                <option value="14">Agent 14 (Direct Partner)</option>
+                <option value="7">Agent 7</option>
+                <option value="8">Agent 8</option>
+                <option value="28">Agent 28</option>
+                <option value="83">Agent 83</option>
+                <option value="85">Agent 85</option>
+                <option value="NULL">NULL (No Agent)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="IsRepeatedGuest">Repeated Guest</label>
+              <select id="IsRepeatedGuest">
+                <option value="0" selected>No (First-time)</option>
+                <option value="1">Yes (Returning Guest)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="PreviousCancellations">Prev. Cancellations</label>
+                <span id="val-PreviousCancellations" class="field-val">0</span>
+              </div>
+              <input type="range" id="PreviousCancellations" min="0" max="10" step="1" value="0" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="PreviousBookingsNotCanceled">Prev. Kept Bookings</label>
+                <span id="val-PreviousBookingsNotCanceled" class="field-val">0</span>
+              </div>
+              <input type="range" id="PreviousBookingsNotCanceled" min="0" max="20" step="1" value="0" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <label for="RequiredCarParkingSpaces">Parking Spaces</label>
+                <span id="val-RequiredCarParkingSpaces" class="field-val">0</span>
+              </div>
+              <input type="range" id="RequiredCarParkingSpaces" min="0" max="3" step="1" value="0" />
+            </div>
+          </div>
+
+          <!-- Optional Custom ADR Override for Classification -->
+          <div style="margin-top: 16px; padding-top: 13px; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+            <label class="switch-wrap">
+              <input type="checkbox" id="UseCustomADR" class="sr-only" />
+              <span class="switch"></span>
+              <span>Override Quoted ADR for Classification (What-If Rate Test)</span>
+            </label>
+            <div id="customAdrWrap" style="display: none; align-items: center; gap: 10px; min-width: 240px;">
+              <input type="range" id="CustomADR" min="20" max="350" step="5" value="125" style="width: 150px;" />
+              <span id="val-CustomADR" class="field-val">€125</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE PREDICTION CARDS -->
+      <div class="results-stack">
+        <div id="telemetryBar" class="telemetry">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
+            <span class="dot pulse" id="liveDot"></span>
+            <span id="telemetryText">Real-time inference ready</span>
+          </div>
+          <span class="mono" id="latencyBadge" style="font-weight: 700; color: var(--emerald);">-- ms</span>
+        </div>
+
+        <!-- CARD A: REGRESSION -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">💶 Task A — Predicted Room Rate (ADR)</div>
+            <span class="badge">Regression</span>
+          </div>
+          <div class="adr-hero">
+            <div>
+              <span id="resAdr" class="adr-price">€--</span>
+              <span class="adr-unit">/ night</span>
+            </div>
+            <div class="adr-total-box">
+              <div class="lbl">Est. Stay Revenue (<span id="resNightsLbl">3</span>n)</div>
+              <div id="resTotalRev" class="val">€--</div>
+            </div>
+          </div>
+          <div class="adr-scale-wrap">
+            <div class="adr-scale-bar">
+              <div id="adrMarker" class="adr-marker" style="left: 40%;"></div>
+            </div>
+            <div class="adr-scale-labels">
+              <span>€40 Budget</span>
+              <span>€100 H2 Median</span>
+              <span>€165 Peak</span>
+              <span>€250+ Luxury</span>
+            </div>
+          </div>
+          <div class="meta-foot">
+            <span id="regModelInfo">XGBoost (tuned)</span>
+            <span id="regMetricsInfo" class="mono">Test MAE €7.87 • R² 0.8706</span>
+          </div>
+        </div>
+
+        <!-- CARD B: CLASSIFICATION -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🛡️ Task B — Cancellation Risk</div>
+            <span id="cancelBadge" class="badge green">Analyzing…</span>
+          </div>
+          <div class="cancel-layout">
+            <div>
+              <div class="gauge-box">
+                <svg viewBox="0 0 180 105">
+                  <path d="M 18 92 A 72 72 0 0 1 162 92" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="14" stroke-linecap="round" />
+                  <path id="gaugeArc" d="M 18 92 A 72 72 0 0 1 162 92" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2" style="transition: stroke-dashoffset 0.35s ease, stroke 0.25s ease;" />
+                  <!-- Threshold tick marker (43.5%) -->
+                  <line id="threshTick" x1="75" y1="14" x2="78" y2="28" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" />
+                </svg>
+                <div id="resCancelPct" class="gauge-pct">--%</div>
+              </div>
+              <div class="gauge-sub">Threshold: <span id="resThresholdLbl" class="mono">43.5%</span></div>
+            </div>
+            <div>
+              <div id="resCancelVerdict" class="verdict-title">Waiting for prediction…</div>
+              <p id="resCancelDesc" class="muted" style="margin-bottom: 8px;">
+                Probability computed directly by the saved Random Forest pipeline using 72 engineered booking features.
+              </p>
+              <span id="resAdrSourceChip" class="badge">ADR source: Task A prediction</span>
+            </div>
+          </div>
+          <div class="meta-foot">
+            <span id="clsModelInfo">Random Forest (tuned)</span>
+            <span class="mono">Test ROC-AUC 0.8902 • F1 0.7095</span>
+          </div>
+        </div>
+
+        <!-- CARD C: CLUSTERING -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🧩 Task C — Customer Segment</div>
+            <span class="badge purple">Unsupervised K-Means (k=5)</span>
+          </div>
+          <div class="seg-title">
+            <span id="resClusterBadge" class="badge purple">Cluster --</span>
+            <span id="resSegmentName">Loading segment…</span>
+          </div>
+          <div class="seg-kpis">
+            <div class="mini-kpi"><div class="k">Seg. Lead</div><div id="segKpiLead" class="v">--</div></div>
+            <div class="mini-kpi"><div class="k">Seg. Guests</div><div id="segKpiGuests" class="v">--</div></div>
+            <div class="mini-kpi"><div class="k">Post-Hoc ADR</div><div id="segKpiAdr" class="v">--</div></div>
+            <div class="mini-kpi"><div class="k">Post-Hoc Cancel</div><div id="segKpiCancel" class="v">--</div></div>
+          </div>
+          <p id="resSegSummary" class="muted"></p>
+          <div class="action-callout">
+            <strong>Hotel Action:</strong> <span id="resSegAction">--</span>
+          </div>
+        </div>
+
+        <!-- LIVE WHAT-IF HISTORY -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom: 10px;">
+            <div class="card-title">🕒 Live What-If Comparison Log</div>
+            <button id="clearHistoryBtn" class="btn btn-sm">Clear</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="muted">Adjust any slider or click a preset to log real-time comparisons here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: DATASET & EDA ==================== -->
+  <section id="tab-eda" class="tab-panel">
+    <div class="hero-banner">
+      <div>
+        <h2>City Hotel Booking Demand — Dataset Profile (`H2.csv`)</h2>
+        <p>Exploratory analysis strictly scoped to the City Hotel dataset (H2 only, zero H1 merge). Duplicate handling, missing value imputation, outlier treatment (ADR ≥ €1,000), and leakage removal are enforced identically across all pipelines.</p>
+      </div>
+      <span class="badge green">Zero Data Leakage Verified</span>
+    </div>
+    <div id="edaKpis" class="kpi-grid"></div>
+    <div class="section-title">📊 Saved EDA Visualizations (Click any chart to zoom)</div>
+    <div id="edaGallery" class="gallery-grid"></div>
+  </section>
+
+  <!-- ==================== TAB 3: REGRESSION ==================== -->
+  <section id="tab-regression" class="tab-panel">
+    <div class="hero-banner">
+      <div>
+        <h2>Task A — Average Daily Rate (ADR) Regression</h2>
+        <p>Predicted strictly at booking creation time (post-booking leakage columns excluded). 5 model families evaluated with train-only preprocessing and 5-fold cross-validation; <strong>XGBoost (Tuned)</strong> selected by validation MAE.</p>
+      </div>
+      <span class="badge green">Winner: XGBoost Tuned • Test MAE €7.87 • R² 0.8706</span>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">📋 Unified Model Comparison (Baseline vs. Tuned &amp; PCA)</div>
+        <span class="badge">outputs/regression_results.csv</span>
+      </div>
+      <div class="table-wrap" id="regTableWrap"></div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">⚡ Additional Experiment — LightGBM (Baseline vs. Optuna Tuned)</div>
+        <span class="badge">outputs/regression_lgbm_comparison.csv</span>
+      </div>
+      <div class="table-wrap" id="lgbmTableWrap"></div>
+    </div>
+
+    <div class="section-title">📈 Regression Evaluation &amp; Diagnostic Plots</div>
+    <div id="regGallery" class="gallery-grid"></div>
+  </section>
+
+  <!-- ==================== TAB 4: CLASSIFICATION ==================== -->
+  <section id="tab-classification" class="tab-panel">
+    <div class="hero-banner">
+      <div>
+        <h2>Task B — Booking Cancellation (`IsCanceled`) Classification</h2>
+        <p>Leakage-free pre-arrival modeling with threshold tuning on validation F1, sensitivity audit excluding Country, and error analysis of false positives vs. false negatives. <strong>Random Forest (Tuned, threshold 0.435)</strong> deployed.</p>
+      </div>
+      <span class="badge green">Winner: Random Forest Tuned • Test F1 0.7095 • ROC-AUC 0.8902</span>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">📋 Model Comparison (Validation &amp; Final Test Set)</div>
+        <span class="badge">outputs/classification_results.csv</span>
+      </div>
+      <div class="table-wrap" id="clsTableWrap"></div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">🔍 Error Analysis — Top Features Separating False Positives vs. False Negatives</div>
+        <span class="badge">outputs/classification_error_analysis.csv</span>
+      </div>
+      <div class="table-wrap" id="clsErrorWrap"></div>
+    </div>
+
+    <div class="section-title">🛡️ Classification ROC, PR &amp; Confusion Matrix Figures</div>
+    <div id="clsGallery" class="gallery-grid"></div>
+  </section>
+
+  <!-- ==================== TAB 5: PCA & LDA (SECTION 9) ==================== -->
+  <section id="tab-pcalda" class="tab-panel">
+    <div class="hero-banner">
+      <div>
+        <h2>Section 9 — Dimensionality Reduction: Original vs. PCA vs. LDA</h2>
+        <p>Every projection (PCA &amp; LDA) is fit strictly on the training split inside a pipeline (zero leakage). Both regression and classification confirm that original engineered features outperform compressed projections for tree-based models, while 1-component LDA retains ~99.6% of Logistic Regression's F1.</p>
+      </div>
+      <span class="badge purple">Train-Only Pipeline Fit</span>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">🛡️ Classification — Original (72) vs. PCA (43 PCs, 90% var) vs. LDA (1 comp)</div>
+        <span class="badge">outputs/classification_pca_lda_comparison.csv</span>
+      </div>
+      <div class="table-wrap" id="clsPcaLdaWrap"></div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">📈 Regression — Original vs. PCA (23 PCs, 95.2% var)</div>
+        <span class="badge">outputs/regression_pca_comparison.csv</span>
+      </div>
+      <div class="table-wrap" id="regPcaWrap"></div>
+    </div>
+
+    <div class="section-title">🔬 PCA &amp; LDA Diagnostic Figures</div>
+    <div id="pcaLdaGallery" class="gallery-grid"></div>
+  </section>
+
+  <!-- ==================== TAB 6: CLUSTERING ==================== -->
+  <section id="tab-clustering" class="tab-panel">
+    <div class="hero-banner">
+      <div>
+        <h2>Task C — Unsupervised Guest Segmentation (4 Algorithms)</h2>
+        <p>Built exclusively from behavioral booking inputs (18 encoded features → 5 PCA components = 95.08% variance). <strong>ADR and IsCanceled are strictly excluded from inputs</strong> and inspected only post-hoc. Selected <strong>K-Means (k=5)</strong> balances internal validity, stability (5-seed ARI = 0.9940), and 5 actionable guest personas.</p>
+      </div>
+      <span class="badge green">Deployed: K-Means (k=5) • ARI 0.9940</span>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">📋 4-Algorithm Unsupervised Comparison (Baseline vs. Tuned)</div>
+        <span class="badge">outputs/clustering/clustering_comparison.csv</span>
+      </div>
+      <div class="table-wrap" id="clusterCompWrap"></div>
+      <div id="clusterRationale" class="action-callout" style="margin-top: 14px; border-left-color: var(--accent);"></div>
+    </div>
+
+    <div class="section-title">👥 Discovered Customer Segments (Post-Hoc Outcomes Validated)</div>
+    <div id="personaGrid" class="persona-grid"></div>
+
+    <div class="section-title">🧩 Clustering Diagnostics, Dendrogram &amp; Segment Figures</div>
+    <div id="clusterGallery" class="gallery-grid"></div>
+  </section>
+
+</main>
+
+<!-- ARTIFACT MANAGER MODAL -->
+<div id="artifactModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="card-header">
+      <div class="card-title">📦 Saved Model &amp; Preprocessor Artifacts (`artifacts/`)</div>
+      <button class="btn btn-sm" id="closeArtifactModal">✕ Close</button>
+    </div>
+    <p class="muted" style="margin-bottom: 14px;">
+      All models are preloaded once from saved <code>.joblib</code> files at startup (zero retraining during inference). You can inspect file sizes or trigger a fast local rebuild below.
+    </p>
+    <div id="artifactModalList"></div>
+    <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; gap: 10px; flex-wrap: wrap;">
+      <button class="btn btn-sm" data-rebuild="regression">🔄 Rebuild Regression Artifact</button>
+      <button class="btn btn-sm" data-rebuild="classification">🔄 Rebuild Classification Preprocessor</button>
+      <button class="btn btn-sm" data-rebuild="clustering">🔄 Rebuild Clustering Artifacts</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX MODAL -->
+<div id="lightboxModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-box lightbox">
+    <div class="card-header" style="margin-bottom: 4px;">
+      <div id="lightboxTitle" class="card-title">Figure Preview</div>
+      <button class="btn btn-sm" id="closeLightbox">✕ Close</button>
+    </div>
+    <div class="lightbox-img-box">
+      <img id="lightboxImg" src="" alt="Chart preview" />
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MONTHS_MAX_DAY = {
+    January: 31, February: 28, March: 31, April: 30, May: 31, June: 30,
+    July: 31, August: 31, September: 30, October: 31, November: 30, December: 31,
+  };
+
+  const PRESETS = {
+    family: {
+      label: "Summer Family",
+      LeadTime: 75, ArrivalDateYear: 2017, ArrivalDateMonth: "August", ArrivalDateDayOfMonth: 12,
+      StaysInWeekNights: 2, StaysInWeekendNights: 1, Adults: 2, Children: 2, Babies: 0,
+      Meal: "BB", Country: "PRT", MarketSegment: "Online TA", DistributionChannel: "TA/TO",
+      CustomerType: "Transient", DepositType: "No Deposit", Agent: "9",
+      IsRepeatedGuest: 0, PreviousCancellations: 0, PreviousBookingsNotCanceled: 0,
+      ReservedRoomType: "D", RequiredCarParkingSpaces: 0, TotalOfSpecialRequests: 1,
+    },
+    business: {
+      label: "Last-Minute Business",
+      LeadTime: 3, ArrivalDateYear: 2017, ArrivalDateMonth: "October", ArrivalDateDayOfMonth: 18,
+      StaysInWeekNights: 2, StaysInWeekendNights: 0, Adults: 1, Children: 0, Babies: 0,
+      Meal: "BB", Country: "DEU", MarketSegment: "Corporate", DistributionChannel: "Corporate",
+      CustomerType: "Transient", DepositType: "No Deposit", Agent: "NULL",
+      IsRepeatedGuest: 1, PreviousCancellations: 0, PreviousBookingsNotCanceled: 5,
+      ReservedRoomType: "A", RequiredCarParkingSpaces: 0, TotalOfSpecialRequests: 0,
+    },
+    groupRisk: {
+      label: "High-Risk Group",
+      LeadTime: 195, ArrivalDateYear: 2017, ArrivalDateMonth: "June", ArrivalDateDayOfMonth: 20,
+      StaysInWeekNights: 3, StaysInWeekendNights: 1, Adults: 2, Children: 0, Babies: 0,
+      Meal: "BB", Country: "PRT", MarketSegment: "Groups", DistributionChannel: "TA/TO",
+      CustomerType: "Transient-Party", DepositType: "Non Refund", Agent: "1",
+      IsRepeatedGuest: 0, PreviousCancellations: 1, PreviousBookingsNotCanceled: 0,
+      ReservedRoomType: "A", RequiredCarParkingSpaces: 0, TotalOfSpecialRequests: 0,
+    },
+    planner: {
+      label: "High-Engagement Planner",
+      LeadTime: 68, ArrivalDateYear: 2017, ArrivalDateMonth: "May", ArrivalDateDayOfMonth: 14,
+      StaysInWeekNights: 2, StaysInWeekendNights: 1, Adults: 2, Children: 0, Babies: 0,
+      Meal: "BB", Country: "FRA", MarketSegment: "Online TA", DistributionChannel: "TA/TO",
+      CustomerType: "Transient", DepositType: "No Deposit", Agent: "9",
+      IsRepeatedGuest: 0, PreviousCancellations: 0, PreviousBookingsNotCanceled: 0,
+      ReservedRoomType: "D", RequiredCarParkingSpaces: 1, TotalOfSpecialRequests: 3,
+    },
+    weekend: {
+      label: "Weekend Couple",
+      LeadTime: 10, ArrivalDateYear: 2017, ArrivalDateMonth: "November", ArrivalDateDayOfMonth: 11,
+      StaysInWeekNights: 0, StaysInWeekendNights: 2, Adults: 2, Children: 0, Babies: 0,
+      Meal: "SC", Country: "GBR", MarketSegment: "Direct", DistributionChannel: "Direct",
+      CustomerType: "Transient", DepositType: "No Deposit", Agent: "14",
+      IsRepeatedGuest: 0, PreviousCancellations: 0, PreviousBookingsNotCanceled: 0,
+      ReservedRoomType: "A", RequiredCarParkingSpaces: 0, TotalOfSpecialRequests: 0,
+    },
+  };
+
+  const RANGE_IDS = [
+    "LeadTime", "ArrivalDateDayOfMonth", "StaysInWeekNights", "StaysInWeekendNights",
+    "Adults", "Children", "Babies", "TotalOfSpecialRequests",
+    "PreviousCancellations", "PreviousBookingsNotCanceled", "RequiredCarParkingSpaces", "CustomADR"
+  ];
+  const SELECT_IDS = [
+    "ArrivalDateMonth", "ArrivalDateYear", "ReservedRoomType", "Meal", "Country",
+    "MarketSegment", "DistributionChannel", "CustomerType", "DepositType", "Agent", "IsRepeatedGuest"
+  ];
+
+  let debounceTimer = null;
+  let activeController = null;
+  let currentLabel = "Summer Family";
+  let historyEntries = [];
+  let overviewLoaded = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg, isError = false) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.style.borderColor = isError ? "var(--rose)" : "var(--emerald)";
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 3600);
+  }
+
+  function escapeHtml(val) {
+    if (val === null || val === undefined) return "—";
+    return String(val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtNum(val, digits = 4) {
+    if (val === null || val === undefined || val === "") return "—";
+    const n = Number(val);
+    if (Number.isNaN(n)) return escapeHtml(val);
+    return n.toFixed(digits);
+  }
+
+  // ---- Theme ----
+  $("themeToggleBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    const isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+    $("themeIcon").textContent = isDark ? "🌙" : "☀️";
+    $("themeLabel").textContent = isDark ? "Dark" : "Light";
+  });
+
+  // ---- Tabs ----
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+      if (target !== "predictor" && !overviewLoaded) {
+        loadOverview();
+      }
+    });
+  });
+
+  // ---- Sync Slider Badges & Calendar Clamp ----
+  function clampDayToMonth() {
+    const month = $("ArrivalDateMonth").value;
+    const year = Number($("ArrivalDateYear").value);
+    let maxDay = MONTHS_MAX_DAY[month] || 31;
+    if (month === "February" && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0)) {
+      maxDay = 29;
+    }
+    const dayEl = $("ArrivalDateDayOfMonth");
+    dayEl.max = String(maxDay);
+    if (Number(dayEl.value) > maxDay) {
+      dayEl.value = String(maxDay);
+    }
+  }
+
+  function updateFieldDisplays() {
+    clampDayToMonth();
+    RANGE_IDS.forEach((id) => {
+      const el = $(id);
+      const badge = $(`val-${id}`);
+      if (!el || !badge) return;
+      if (id === "LeadTime") badge.textContent = `${el.value} days`;
+      else if (id === "CustomADR") badge.textContent = `€${el.value}`;
+      else badge.textContent = el.value;
+    });
+    const nights = Number($("StaysInWeekNights").value) + Number($("StaysInWeekendNights").value);
+    const guests = Number($("Adults").value) + Number($("Children").value) + Number($("Babies").value);
+    const summaryEl = $("staySummaryBadge");
+    summaryEl.textContent = `${nights} night${nights === 1 ? "" : "s"} • ${guests} guest${guests === 1 ? "" : "s"}`;
+    summaryEl.className = (nights === 0 || guests === 0) ? "badge rose" : "badge";
+  }
+
+  function collectPayload() {
+    return {
+      LeadTime: Number($("LeadTime").value),
+      ArrivalDateYear: Number($("ArrivalDateYear").value),
+      ArrivalDateMonth: $("ArrivalDateMonth").value,
+      ArrivalDateDayOfMonth: Number($("ArrivalDateDayOfMonth").value),
+      StaysInWeekendNights: Number($("StaysInWeekendNights").value),
+      StaysInWeekNights: Number($("StaysInWeekNights").value),
+      Adults: Number($("Adults").value),
+      Children: Number($("Children").value),
+      Babies: Number($("Babies").value),
+      Meal: $("Meal").value,
+      Country: $("Country").value,
+      MarketSegment: $("MarketSegment").value,
+      DistributionChannel: $("DistributionChannel").value,
+      IsRepeatedGuest: Number($("IsRepeatedGuest").value),
+      PreviousCancellations: Number($("PreviousCancellations").value),
+      PreviousBookingsNotCanceled: Number($("PreviousBookingsNotCanceled").value),
+      ReservedRoomType: $("ReservedRoomType").value,
+      DepositType: $("DepositType").value,
+      Agent: $("Agent").value,
+      Company: "NULL",
+      CustomerType: $("CustomerType").value,
+      RequiredCarParkingSpaces: Number($("RequiredCarParkingSpaces").value),
+      TotalOfSpecialRequests: Number($("TotalOfSpecialRequests").value),
+      UseCustomADR: $("UseCustomADR").checked,
+      CustomADR: $("UseCustomADR").checked ? Number($("CustomADR").value) : null,
+    };
+  }
+
+  function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    currentLabel = p.label;
+    Object.entries(p).forEach(([k, v]) => {
+      if (k === "label") return;
+      const el = $(k);
+      if (el) el.value = String(v);
+    });
+    document.querySelectorAll(".preset-chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === key));
+    updateFieldDisplays();
+    triggerPredict(true);
+  }
+
+  document.querySelectorAll(".preset-chip").forEach((chip) => {
+    chip.addEventListener("click", () => applyPreset(chip.dataset.preset));
+  });
+
+  $("UseCustomADR").addEventListener("change", () => {
+    $("customAdrWrap").style.display = $("UseCustomADR").checked ? "flex" : "none";
+    updateFieldDisplays();
+    if ($("autoPredictToggle").checked) schedulePredict();
+  });
+
+  [...RANGE_IDS, ...SELECT_IDS].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const evt = el.tagName === "SELECT" ? "change" : "input";
+    el.addEventListener(evt, () => {
+      currentLabel = "Custom Input";
+      document.querySelectorAll(".preset-chip").forEach((c) => c.classList.remove("active"));
+      updateFieldDisplays();
+      if ($("autoPredictToggle").checked) schedulePredict();
+    });
+  });
+
+  $("predictNowBtn").addEventListener("click", () => triggerPredict(true));
+  $("clearHistoryBtn").addEventListener("click", () => {
+    historyEntries = [];
+    renderHistory();
+  });
+
+  function schedulePredict() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => triggerPredict(false), 140);
+  }
+
+  function setTelemetry(state, text, latency = null) {
+    const bar = $("telemetryBar");
+    bar.className = "telemetry" + (state === "busy" ? " busy" : state === "error" ? " error" : "");
+    $("telemetryText").textContent = text;
+    if (latency !== null) {
+      $("latencyBadge").textContent = `${latency} ms`;
+    }
+  }
+
+  function updateGauge(prob, threshold) {
+    const arcLen = 226.2;
+    const clamped = Math.max(0, Math.min(1, prob));
+    const offset = arcLen * (1 - clamped);
+    const arc = $("gaugeArc");
+    arc.style.strokeDashoffset = offset.toFixed(1);
+
+    let color = "#10b981";
+    if (clamped >= threshold) color = "#f43f5e";
+    else if (clamped >= threshold * 0.72) color = "#f59e0b";
+    arc.style.stroke = color;
+    $("resCancelPct").style.color = color;
+    $("resCancelPct").textContent = `${(clamped * 100).toFixed(1)}%`;
+
+    // Position threshold tick along semicircle (angle pi -> 0)
+    const angle = Math.PI * (1 - Math.max(0, Math.min(1, threshold)));
+    const cx = 90, cy = 92, r1 = 63, r2 = 81;
+    const x1 = cx + r1 * Math.cos(angle);
+    const y1 = cy - r1 * Math.sin(angle);
+    const x2 = cx + r2 * Math.cos(angle);
+    const y2 = cy - r2 * Math.sin(angle);
+    const tick = $("threshTick");
+    tick.setAttribute("x1", x1.toFixed(1));
+    tick.setAttribute("y1", y1.toFixed(1));
+    tick.setAttribute("x2", x2.toFixed(1));
+    tick.setAttribute("y2", y2.toFixed(1));
+  }
+
+  function renderHistory() {
+    const list = $("historyList");
+    if (!historyEntries.length) {
+      list.innerHTML = `<div class="muted">Adjust any slider or click a preset to log real-time comparisons here.</div>`;
+      return;
+    }
+    list.innerHTML = historyEntries.map((h) => `
+      <div class="history-item">
+        <span class="history-time">${h.time}</span>
+        <div><strong>${escapeHtml(h.label)}</strong> <span class="muted">(${h.desc})</span></div>
+        <div class="history-nums">
+          <span class="badge">€${h.adr}</span>
+          <span class="badge ${h.canceled ? "rose" : "green"}">${h.cancelPct}%</span>
+          <span class="badge purple">C${h.clusterId}</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function triggerPredict(logToHistory = false) {
+    const payload = collectPayload();
+    if (payload.StaysInWeekNights + payload.StaysInWeekendNights <= 0) {
+      setTelemetry("error", "Total nights must be at least 1 (increase week or weekend nights).");
+      return;
+    }
+    if (payload.Adults + payload.Children + payload.Babies <= 0) {
+      setTelemetry("error", "Total guests must be at least 1 (increase adults, children, or babies).");
+      return;
+    }
+
+    if (activeController) activeController.abort();
+    activeController = new AbortController();
+    setTelemetry("busy", "Computing real-time inference across all 3 models…");
+
+    try {
+      const resp = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: activeController.signal,
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setTelemetry("error", data.detail || "Prediction error");
+        return;
+      }
+
+      // Regression card
+      const reg = data.regression;
+      $("resAdr").textContent = `€${reg.predicted_adr.toFixed(2)}`;
+      $("resNightsLbl").textContent = String(data.total_nights);
+      $("resTotalRev").textContent = `€${reg.estimated_total_revenue.toFixed(2)}`;
+      const pctScale = Math.max(2, Math.min(98, ((reg.predicted_adr - 30) / 230) * 100));
+      $("adrMarker").style.left = `${pctScale.toFixed(1)}%`;
+      $("regModelInfo").textContent = reg.model_name;
+      $("regMetricsInfo").textContent = `Test MAE €${reg.test_mae.toFixed(2)} • RMSE €${reg.test_rmse.toFixed(2)} • R² ${reg.test_r2.toFixed(4)}`;
+
+      // Classification card
+      const cls = data.classification;
+      const prob = Number(cls.cancel_probability);
+      const thresh = Number(cls.decision_threshold);
+      const isCanceled = Number(cls.predicted_class) === 1;
+      updateGauge(prob, thresh);
+      $("resThresholdLbl").textContent = `${(thresh * 100).toFixed(1)}%`;
+      const badge = $("cancelBadge");
+      badge.textContent = isCanceled ? "HIGH RISK • CANCELED" : "LOW RISK • HONOURED";
+      badge.className = isCanceled ? "badge rose" : "badge green";
+      $("resCancelVerdict").textContent = isCanceled ? "Likely to Cancel" : "Likely to Honour Booking";
+      $("resCancelVerdict").style.color = isCanceled ? "var(--rose)" : "var(--emerald)";
+      $("resCancelDesc").textContent = isCanceled
+        ? `Cancellation probability (${(prob * 100).toFixed(1)}%) exceeds the tuned decision threshold (${(thresh * 100).toFixed(1)}%). Consider overbooking buffer or deposit confirmation.`
+        : `Cancellation probability (${(prob * 100).toFixed(1)}%) stays below the tuned threshold (${(thresh * 100).toFixed(1)}%). Standard confirmation workflow recommended.`;
+      $("resAdrSourceChip").textContent = cls.adr_source === "custom"
+        ? `Quoted ADR: Custom Override (€${cls.adr_used.toFixed(2)})`
+        : `Quoted ADR: Task A Predicted (€${cls.adr_used.toFixed(2)})`;
+      $("clsModelInfo").textContent = `${cls.model_name} (${cls.configuration})`;
+
+      // Clustering card
+      const cl = data.clustering;
+      $("resClusterBadge").textContent = `Cluster ${cl.cluster_id}`;
+      $("resSegmentName").textContent = cl.segment_name || `Cluster ${cl.cluster_id}`;
+      const km = cl.segment_metrics || {};
+      $("segKpiLead").textContent = km.median_lead_time_days !== undefined ? `${km.median_lead_time_days}d` : "—";
+      $("segKpiGuests").textContent = km.mean_guests !== undefined ? `${km.mean_guests}` : "—";
+      $("segKpiAdr").textContent = km.post_hoc_median_adr !== undefined ? `€${Number(km.post_hoc_median_adr).toFixed(0)}` : "—";
+      $("segKpiCancel").textContent = km.post_hoc_cancel_rate_pct !== undefined ? `${km.post_hoc_cancel_rate_pct}%` : "—";
+      $("resSegSummary").textContent = cl.summary || "";
+      $("resSegAction").textContent = cl.recommendation || "—";
+
+      setTelemetry("ok", "Live Real-Time Inference • Loaded from Saved Artifacts (Zero Retraining)", data.latency_ms);
+
+      // Update compact what-if log
+      const now = new Date();
+      const timeStr = now.toTimeString().slice(0, 8);
+      const desc = `Lead ${payload.LeadTime}d • ${data.total_nights}n • ${data.total_guests}g • ${payload.DepositType}`;
+      const entry = {
+        time: timeStr,
+        label: currentLabel,
+        desc,
+        adr: reg.predicted_adr.toFixed(1),
+        cancelPct: (prob * 100).toFixed(1),
+        canceled: isCanceled,
+        clusterId: cl.cluster_id,
+      };
+      if (logToHistory || !historyEntries.length || historyEntries[0].desc !== desc || historyEntries[0].adr !== entry.adr) {
+        historyEntries.unshift(entry);
+        if (historyEntries.length > 6) historyEntries.pop();
+        renderHistory();
+      }
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      setTelemetry("error", "Connection error reaching FastAPI backend.");
+    }
+  }
+
+  // ---- Health & Artifact Manager ----
+  function renderArtifacts(artifacts) {
+    const loadedCount = artifacts.filter((a) => a.loaded).length;
+    const allOk = loadedCount === artifacts.length;
+    $("artifactDot").className = allOk ? "dot" : "dot warn";
+    $("artifactStatusText").textContent = allOk
+      ? `${loadedCount}/${artifacts.length} Artifacts Loaded`
+      : `${loadedCount}/${artifacts.length} Artifacts Ready`;
+
+    $("artifactModalList").innerHTML = artifacts.map((a) => `
+      <div class="artifact-row">
+        <div>
+          <div style="font-weight: 700; font-size: 13.5px;">${escapeHtml(a.label)}</div>
+          <div class="mono muted" style="font-size: 11.5px;">artifacts/${escapeHtml(a.file)}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="mono muted">${a.size_mb.toFixed(2)} MB</span>
+          <span class="badge ${a.loaded ? "green" : "rose"}">${a.loaded ? "Loaded" : "Missing"}</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function loadHealth() {
+    try {
+      const resp = await fetch("/api/health");
+      const data = await resp.json();
+      renderArtifacts(data.artifacts || []);
+    } catch {
+      $("artifactStatusText").textContent = "Backend Offline";
+    }
+  }
+
+  $("artifactStatusBtn").addEventListener("click", () => {
+    loadHealth();
+    $("artifactModal").classList.add("open");
+  });
+  $("closeArtifactModal").addEventListener("click", () => $("artifactModal").classList.remove("open"));
+  $("artifactModal").addEventListener("click", (e) => {
+    if (e.target === $("artifactModal")) $("artifactModal").classList.remove("open");
+  });
+
+  document.querySelectorAll("[data-rebuild]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const task = btn.dataset.rebuild;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = `⏳ Rebuilding ${task}…`;
+      try {
+        const resp = await fetch(`/api/artifacts/rebuild/${task}`, { method: "POST" });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || "Rebuild failed");
+        renderArtifacts(data.artifacts || []);
+        showToast(data.message);
+        triggerPredict(false);
+      } catch (err) {
+        showToast(err.message || "Artifact rebuild failed", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+  });
+
+  // ---- Lightbox ----
+  function openLightbox(title, url) {
+    $("lightboxTitle").textContent = title;
+    $("lightboxImg").src = url;
+    $("lightboxModal").classList.add("open");
+  }
+  $("closeLightbox").addEventListener("click", () => $("lightboxModal").classList.remove("open"));
+  $("lightboxModal").addEventListener("click", (e) => {
+    if (e.target === $("lightboxModal")) $("lightboxModal").classList.remove("open");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $("lightboxModal").classList.remove("open");
+      $("artifactModal").classList.remove("open");
+    }
+  });
+
+  // ---- Render Helpers for Analytics Tabs ----
+  function buildTable(rows, columns, highlightFn = null) {
+    if (!rows || !rows.length) return `<div style="padding:14px;" class="muted">No saved data found.</div>`;
+    const head = columns.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("");
+    const body = rows.map((row) => {
+      const hl = highlightFn && highlightFn(row) ? ` class="highlight-row"` : "";
+      const tds = columns.map((c) => {
+        const raw = row[c.key];
+        const formatted = c.fmt ? c.fmt(raw, row) : escapeHtml(raw);
+        return `<td>${formatted}</td>`;
+      }).join("");
+      return `<tr${hl}>${tds}</tr>`;
+    }).join("");
+    return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function renderGallery(containerId, figures) {
+    const el = $(containerId);
+    if (!figures || !figures.length) {
+      el.innerHTML = `<div class="muted">No figures found in outputs/.</div>`;
+      return;
+    }
+    el.innerHTML = figures.map((f) => `
+      <div class="fig-card" data-fig-title="${escapeHtml(f.title)}" data-fig-url="${escapeHtml(f.url)}">
+        <div class="fig-img-wrap">
+          <img src="${encodeURI(f.url)}" alt="${escapeHtml(f.title)}" loading="lazy" />
+        </div>
+        <div class="fig-caption">
+          <span>${escapeHtml(f.title)}</span>
+          <span class="zoom-hint">Zoom ⤢</span>
+        </div>
+      </div>
+    `).join("");
+    el.querySelectorAll(".fig-card").forEach((card) => {
+      card.addEventListener("click", () => openLightbox(card.dataset.figTitle, encodeURI(card.dataset.figUrl)));
+    });
+  }
+
+  async function loadOverview() {
+    try {
+      const resp = await fetch("/api/overview");
+      const data = await resp.json();
+      overviewLoaded = true;
+
+      // 1. EDA Tab
+      const eda = data.eda || {};
+      $("edaKpis").innerHTML = [
+        { l: "Raw Bookings (H2.csv)", v: (eda.raw_rows || 0).toLocaleString(), s: `${eda.raw_cols || 31} source variables` },
+        { l: "Exact Duplicates", v: (eda.duplicates || 0).toLocaleString(), s: `${((eda.duplicates / eda.raw_rows) * 100).toFixed(1)}% deduplicated safely` },
+        { l: "Cancellation Rate", v: `${eda.cancel_rate_pct || 0}%`, s: "Target: IsCanceled (Task B)" },
+        { l: "Mean / Median ADR", v: `€${eda.adr_mean || 0}`, s: `Median €${eda.adr_median || 0} • Max €${eda.adr_max || 0}` },
+        { l: "Missing (Children / Country)", v: `${eda.missing_children || 0} / ${eda.missing_country || 0}`, s: `ADR ≥ €1000 outliers: ${eda.adr_outliers || 0}` },
+        { l: "Literal 'NULL' Strings", v: `${(eda.null_agent || 0).toLocaleString()}`, s: `Agent 'NULL' • Company 'NULL': ${(eda.null_company || 0).toLocaleString()}` },
+      ].map((k) => `
+        <div class="kpi-card">
+          <div class="k-label">${k.l}</div>
+          <div class="k-val">${k.v}</div>
+          <div class="k-sub">${k.s}</div>
+        </div>
+      `).join("");
+
+      const edaFigs = (eda.eda_plots || []).map((url) => {
+        const name = url.split("/").pop().replace(/\.png$/i, "").replace(/_/g, " ");
+        return { title: name, url };
+      });
+      renderGallery("edaGallery", edaFigs);
+
+      // 2. Regression Tab
+      $("regTableWrap").innerHTML = buildTable(
+        data.regression.results,
+        [
+          { key: "Model", label: "Model" },
+          { key: "Config", label: "Config" },
+          { key: "Representation", label: "Features" },
+          { key: "CV_metric_mean", label: "CV MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Val_MAE", label: "Val MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_MAE", label: "Test MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_RMSE", label: "Test RMSE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_R2", label: "Test R²", fmt: (v) => fmtNum(v, 4) },
+          { key: "TrainTimeSec", label: "Fit (s)", fmt: (v) => fmtNum(v, 2) },
+          { key: "Selected", label: "Selected", fmt: (v) => v ? `<span class="badge green">★ Deployed</span>` : "—" },
+        ],
+        (r) => Boolean(r.Selected)
+      );
+
+      $("lgbmTableWrap").innerHTML = buildTable(
+        data.regression.lgbm_results,
+        [
+          { key: "Model", label: "Model" },
+          { key: "n_estimators", label: "Trees" },
+          { key: "FeatureCount", label: "Features" },
+          { key: "TrainMAE", label: "Train MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "ValMAE", label: "Val MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "ValRMSE", label: "Val RMSE", fmt: (v) => fmtNum(v, 3) },
+          { key: "ValR2", label: "Val R²", fmt: (v) => fmtNum(v, 4) },
+        ],
+        (r) => String(r.Model).includes("Optuna")
+      );
+      renderGallery("regGallery", data.regression.figures);
+
+      // 3. Classification Tab
+      $("clsTableWrap").innerHTML = buildTable(
+        data.classification.results,
+        [
+          { key: "EvaluationSplit", label: "Split", fmt: (v) => `<span class="badge ${v === "test" ? "green" : ""}">${escapeHtml(v)}</span>` },
+          { key: "Model", label: "Model" },
+          { key: "Configuration", label: "Config" },
+          { key: "CVF1Mean", label: "CV F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "ValidationF1", label: "Val F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "ValidationROCAUC", label: "Val ROC-AUC", fmt: (v) => fmtNum(v, 4) },
+          { key: "DecisionThreshold", label: "Threshold", fmt: (v) => fmtNum(v, 3) },
+          { key: "TestAccuracy", label: "Test Acc", fmt: (v) => fmtNum(v, 4) },
+          { key: "TestF1", label: "Test F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "TestROCAUC", label: "Test ROC-AUC", fmt: (v) => fmtNum(v, 4) },
+          { key: "TestPRAUC", label: "Test PR-AUC", fmt: (v) => fmtNum(v, 4) },
+        ],
+        (r) => r.EvaluationSplit === "test"
+      );
+
+      const errTop = [...(data.classification.error_analysis || [])]
+        .sort((a, b) => Math.abs((b.FalsePositiveMean || 0) - (b.FalseNegativeMean || 0)) - Math.abs((a.FalsePositiveMean || 0) - (a.FalseNegativeMean || 0)))
+        .slice(0, 12);
+      $("clsErrorWrap").innerHTML = buildTable(errTop, [
+        { key: "Feature", label: "Feature" },
+        { key: "FalsePositiveMean", label: "FP Mean (z/prop)", fmt: (v) => fmtNum(v, 4) },
+        { key: "FalseNegativeMean", label: "FN Mean (z/prop)", fmt: (v) => fmtNum(v, 4) },
+        { key: "AllTestMean", label: "All Test Mean", fmt: (v) => fmtNum(v, 4) },
+        { key: "FalsePositiveCount", label: "FP Count" },
+        { key: "FalseNegativeCount", label: "FN Count" },
+      ]);
+      renderGallery("clsGallery", data.classification.figures);
+
+      // 4. PCA & LDA Tab
+      $("clsPcaLdaWrap").innerHTML = buildTable(
+        data.pca_lda.classification_pca_lda,
+        [
+          { key: "Model", label: "Model" },
+          { key: "Representation", label: "Representation", fmt: (v) => `<span class="badge ${v === "Original" ? "green" : v === "LDA" ? "purple" : ""}">${escapeHtml(v)}</span>` },
+          { key: "FeatureCount", label: "Dims" },
+          { key: "CV_F1_Mean", label: "CV F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "Val_F1", label: "Val F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "Test_Accuracy", label: "Test Acc", fmt: (v) => fmtNum(v, 4) },
+          { key: "Test_F1", label: "Test F1", fmt: (v) => fmtNum(v, 4) },
+          { key: "Test_ROC_AUC", label: "Test ROC-AUC", fmt: (v) => fmtNum(v, 4) },
+          { key: "Test_PR_AUC", label: "Test PR-AUC", fmt: (v) => fmtNum(v, 4) },
+          { key: "FitTimeSec", label: "Fit (s)", fmt: (v) => fmtNum(v, 3) },
+        ],
+        (r) => r.Representation === "Original"
+      );
+
+      $("regPcaWrap").innerHTML = buildTable(
+        data.pca_lda.regression_pca,
+        [
+          { key: "Model", label: "Model" },
+          { key: "PCAComponents", label: "PCA Dims" },
+          { key: "Val_MAE_original", label: "Orig Val MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Val_MAE_PCA", label: "PCA Val MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_MAE_original", label: "Orig Test MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_MAE_PCA", label: "PCA Test MAE", fmt: (v) => fmtNum(v, 3) },
+          { key: "Test_R2_original", label: "Orig Test R²", fmt: (v) => fmtNum(v, 4) },
+          { key: "Test_R2_PCA", label: "PCA Test R²", fmt: (v) => fmtNum(v, 4) },
+        ]
+      );
+      renderGallery("pcaLdaGallery", data.pca_lda.figures);
+
+      // 5. Clustering Tab
+      $("clusterCompWrap").innerHTML = buildTable(
+        data.clustering.comparison,
+        [
+          { key: "algorithm", label: "Algorithm" },
+          { key: "version", label: "Version" },
+          { key: "n_clusters", label: "k" },
+          { key: "silhouette", label: "Silhouette ↑", fmt: (v) => fmtNum(v, 4) },
+          { key: "davies_bouldin", label: "Davies-Bouldin ↓", fmt: (v) => fmtNum(v, 4) },
+          { key: "calinski_harabasz", label: "Calinski-Harabasz ↑", fmt: (v) => fmtNum(v, 1) },
+          { key: "smallest_cluster_pct", label: "Min Share %", fmt: (v) => fmtNum(v, 2) },
+          { key: "noise_pct", label: "Noise %", fmt: (v) => fmtNum(v, 2) },
+          { key: "stability_ari_mean", label: "5-Seed ARI", fmt: (v) => fmtNum(v, 4) },
+          { key: "valid", label: "Valid", fmt: (v) => v ? `<span class="badge green">Pass</span>` : `<span class="badge rose">Fail</span>` },
+        ],
+        (r) => r.algorithm === "K-Means" && r.version === "Tuned"
+      );
+
+      const bc = data.clustering.best_configs || {};
+      $("clusterRationale").innerHTML = `<strong style="color:var(--accent);">Selection Rationale:</strong> ${escapeHtml(bc.selection_rationale || "K-Means (k=5) selected for highest stability, lowest Davies-Bouldin index, and 5 actionable guest segments.")}`;
+
+      const segs = Object.values((data.clustering.descriptions || {}).segments || {}).sort((a, b) => a.cluster_id - b.cluster_id);
+      $("personaGrid").innerHTML = segs.map((s) => {
+        const km = s.key_metrics || {};
+        return `
+          <div class="persona-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span class="badge purple">Cluster ${s.cluster_id}</span>
+              <span class="badge">${s.share_pct}% (${(s.count || 0).toLocaleString()} stays)</span>
+            </div>
+            <div style="font-size:15.5px; font-weight:800;">${escapeHtml(s.name)}</div>
+            <div class="seg-kpis" style="grid-template-columns: repeat(2, 1fr); margin: 2px 0;">
+              <div class="mini-kpi"><div class="k">Median Lead / Stay</div><div class="v">${km.median_lead_time_days}d / ${km.median_nights}n</div></div>
+              <div class="mini-kpi"><div class="k">Post-Hoc ADR / Cancel</div><div class="v">€${km.post_hoc_median_adr} / ${km.post_hoc_cancel_rate_pct}%</div></div>
+            </div>
+            <p>${escapeHtml(s.summary)}</p>
+            <div class="action-callout" style="margin-top:auto;">
+              <strong>Action:</strong> ${escapeHtml(s.recommendation)}
+            </div>
+          </div>
+        `;
+      }).join("");
+      renderGallery("clusterGallery", data.clustering.figures);
+
+    } catch (err) {
+      showToast("Failed to load overview analytics data.", true);
+    }
+  }
+
+  // ---- Boot ----
+  loadHealth();
+  applyPreset("family");
+})();
+</script>
+</body>
+</html>

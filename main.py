@@ -14,6 +14,7 @@ or editing source code:
     python main.py predict --task regression --input src/regression/sample_booking.json
     python main.py predict --task classification --input src/regression/sample_booking.json
     python main.py predict --task all --input src/regression/sample_booking.json
+    python main.py gui [--host 127.0.0.1] [--port 8000] [--no-browser]
 """
 
 from __future__ import annotations
@@ -568,6 +569,33 @@ def handle_cluster_command(args: argparse.Namespace) -> None:
 
 
 # ---------------------------------------------------------------------------
+# 7. `gui` — Interactive Web GUI & Real-Time Prediction Server (FastAPI)
+# ---------------------------------------------------------------------------
+def handle_gui_command(args: argparse.Namespace) -> None:
+    """Launch the FastAPI real-time prediction & analytics web GUI."""
+    import threading
+    import time
+    import webbrowser
+    import uvicorn
+
+    url = f"http://{args.host}:{args.port}"
+    print("=" * 78)
+    print("CSE382 INTERACTIVE WEB GUI — CITY HOTEL BOOKING DEMAND")
+    print("=" * 78)
+    print(f"Serving real-time predictions & analytics at: {url}")
+    print("All trained models load once from artifacts/ (zero retraining on startup).")
+    print("Press Ctrl+C to stop the server.")
+
+    if not args.no_browser:
+        def _open_when_ready() -> None:
+            time.sleep(1.2)
+            webbrowser.open(url)
+        threading.Thread(target=_open_when_ready, daemon=True).start()
+
+    uvicorn.run("src.web.server:app", host=args.host, port=args.port, log_level="info")
+
+
+# ---------------------------------------------------------------------------
 # CLI Argument Parser
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
@@ -623,6 +651,12 @@ def build_parser() -> argparse.ArgumentParser:
     cluster_p.add_argument("--market-segment", type=str, default=None)
     cluster_p.add_argument("--customer-type", type=str, default=None)
 
+    # gui
+    gui_p = subparsers.add_parser("gui", help="Launch the interactive FastAPI web GUI for real-time predictions & analytics.")
+    gui_p.add_argument("--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1).")
+    gui_p.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000).")
+    gui_p.add_argument("--no-browser", action="store_true", help="Do not automatically open the browser tab.")
+
     return parser
 
 
@@ -642,6 +676,8 @@ def main() -> None:
         handle_predict_command(args)
     elif args.command == "cluster":
         handle_cluster_command(args)
+    elif args.command == "gui":
+        handle_gui_command(args)
     else:
         parser.print_help()
 

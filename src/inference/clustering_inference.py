@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict
 
@@ -22,6 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.clustering.config import load_clustering_config, resolve_project_path
 
 
+@lru_cache(maxsize=2)
 def load_clustering_artifacts(config_path: Path | None = None) -> Dict[str, Any]:
     """Load saved preprocessor pipeline, trained clustering model, and segment metadata."""
     cfg = load_clustering_config(config_path)

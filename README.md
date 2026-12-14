@@ -15,6 +15,7 @@ City-Hotel-Booking-Demand/
 ├── requirements.txt
 ├── config.yaml                 # Centralized project config (Tasks A, B, C)
 ├── main.py                     # Unified end-to-end CLI application
+├── app.py                      # Direct launcher for the FastAPI Web GUI
 ├── src/
 │   ├── data/
 │   │   ├── H2.csv              # City Hotel dataset only (no H1 merge)
@@ -42,6 +43,9 @@ City-Hotel-Booking-Demand/
 │   └── inference/
 │       ├── classification_inference.py
 │       └── clustering_inference.py
+│   └── web/
+│       ├── server.py           # FastAPI real-time inference & analytics API
+│       └── index.html          # Self-contained interactive GUI (zero CDN)
 ├── artifacts/                  # Saved preprocessors & models (keep locally for demo; exclude .joblib from ZIP)
 ├── outputs/                    # Comparison CSVs, tuning logs, EDA & model figures
 ├── docs/
@@ -62,6 +66,23 @@ pip install -r requirements.txt
 ```
 
 3. Ensure the City Hotel dataset is located at `src/data/H2.csv`.
+
+---
+
+## Interactive Web GUI & Real-Time Predictions (FastAPI)
+
+Launch the full-featured interactive GUI (loads all saved `.joblib` artifacts once at startup with zero retraining and updates **ADR**, **Cancellation Risk**, and **Customer Segment** live as you move any slider or dropdown):
+
+```bash
+python main.py gui
+# or equivalently:
+python app.py
+```
+
+Then open **http://127.0.0.1:8000** (opens automatically unless `--no-browser` is passed). The GUI provides:
+- **Real-Time Predictor:** Live debounced multi-task inference (`<100 ms`), 5 one-click guest presets, animated cancellation probability gauge with threshold marker, optional quoted-ADR what-if override, and live comparison log.
+- **Analytics & Visuals Tabs:** Dataset & EDA, Regression (ADR), Classification (IsCanceled), PCA & LDA (Section 9), and Clustering (4 algorithms + 5 guest personas + clickable full-resolution figures).
+- **Artifact Manager:** Inspect all 5 saved `.joblib` artifacts and trigger fast local rebuilds on demand.
 
 ---
 

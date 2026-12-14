@@ -10,3 +10,5 @@ seaborn
 joblib
 pyyaml
 pytest
+fastapi
+uvicorn
