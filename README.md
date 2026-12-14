@@ -1,149 +1,137 @@
-# City Hotel Booking Demand
+# City Hotel Booking Demand — End-to-End Machine Learning System (CSE382)
 
-This project builds a complete machine learning workflow for the City Hotel booking dataset (`H2.csv`). The goal is to analyze hotel booking behavior, compare multiple modeling approaches, and prepare a reusable ML project structure for milestone-based development.
+Complete modular machine learning application built on the **City Hotel (`H2.csv`)** booking demand dataset (`79,330` bookings, `31` source variables), integrating **Task A (ADR Regression)**, **Task B (IsCanceled Classification)**, **PCA / LDA Dimensionality Reduction**, **Task C (Unsupervised Clustering)**, saved inference artifacts, and a unified CLI application (`main.py`).
 
-## Project goals
+- **GitHub Repository:** https://github.com/Yahia-F21/City-Hotel-Booking-Demand
+- **Contributors (GitHub Accounts):** `Yahia-F21`, `AhmedHossam-exe`, `YoussefAhmed-cmd`, `Ahmed Hashem`
 
-- Explore the dataset and understand booking patterns
-- Build regression and classification baselines
-- Run unsupervised clustering to find booking segments
-- Apply dimensionality reduction for visualization and analysis
-- Compare model performance across approaches
-- Tune hyperparameters where appropriate
-- Save outputs, trained artifacts, and evaluation reports
-- Provide a simple project entry point for running workflows
+---
 
-## Repository structure
+## Project Architecture
 
 ```text
 City-Hotel-Booking-Demand/
 ├── README.md
-├── main.py
-├── config.yaml
 ├── requirements.txt
-├── .gitignore
+├── config.yaml                 # Centralized project config (Tasks A, B, C)
+├── main.py                     # Unified end-to-end CLI application
 ├── src/
-│   ├── __init__.py
 │   ├── data/
-│   │   ├── H2.csv
-│   │   └── __init__.py
+│   │   ├── H2.csv              # City Hotel dataset only (no H1 merge)
+│   │   └── output data/        # Prepared splits & aligned original rows
 │   ├── preprocessing/
-│   │   └── __init__.py
+│   │   ├── EDAploting.ipynb
+│   │   ├── preprocessing_regression.py
+│   │   ├── preprocessing_classification.py
+│   │   └── preprocessing_clustering.py
 │   ├── features/
-│   │   └── __init__.py
+│   │   └── clustering_features.py
 │   ├── regression/
-│   │   └── __init__.py
+│   │   ├── data.py, features.py, train.py, predict.py
+│   │   ├── regression_baseline.py, lightgbm_baseline.py
+│   │   ├── sample_booking.json, search_spaces.json
 │   ├── classification/
-│   │   └── __init__.py
+│   │   ├── data.py, baseline.py, train.py
 │   ├── clustering/
-│   │   └── __init__.py
+│   │   ├── config.py, evaluation.py, algorithms.py
+│   │   ├── run_clustering.py, interpret.py, kmeans_baseline_m1.py
 │   ├── tuning/
-│   │   └── __init__.py
+│   │   └── lightgbm_tuning.py
 │   ├── evaluation/
-│   │   └── __init__.py
+│   │   └── pca_lda_comparison.py
 │   └── inference/
-│       └── __init__.py
-├── artifacts/
-├── outputs/
-├── tests/
+│       ├── classification_inference.py
+│       └── clustering_inference.py
+├── artifacts/                  # Saved preprocessors & models (keep locally for demo; exclude .joblib from ZIP)
+├── outputs/                    # Comparison CSVs, tuning logs, EDA & model figures
 ├── docs/
-│   └── README.md
-└── .gitignore
+│   └── classification_findings.md
+└── tests/
+    └── test_regression.py
 ```
 
-## Setup
+---
 
-1. Create and activate a virtual environment.
-2. Install dependencies:
+## Environment Setup
+
+1. Create and activate a Python 3.12+ virtual environment.
+2. Install all dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Place the hotel dataset in the `src/data/` folder as:
+3. Ensure the City Hotel dataset is located at `src/data/H2.csv`.
 
-```text
-src/data/H2.csv
-```
+---
 
-## Running the project
+## Exact CLI Commands (`main.py`)
 
-From the project root:
+All tasks can be inspected, evaluated, trained, tuned, and used for live predictions directly from the project root without opening source code or notebooks:
 
+### 1. Dataset Analysis & EDA
 ```bash
-python main.py
+python main.py analyze
 ```
 
-This entry file is the main project launcher and can later be extended to call the data loading, preprocessing, modeling, and evaluation modules.
-
-## Planned workflow
-
-### 1. Data loading
-- Load the dataset from `src/data/H2.csv`
-- Check column names and data types
-- Validate the schema before modeling
-
-### 2. Preprocessing
-- Handle missing values
-- Convert columns to numeric where needed
-- Scale/normalize features for algorithms that require it
-
-### 3. Regression
-- Train regression models to predict numerical booking outcomes
-- Compare model performance using appropriate metrics
-
-### 4. Classification
-- Build classification models for booking-related target variables
-- Evaluate using accuracy, precision, recall, F1, and confusion matrix
-
-### 5. Clustering (Task C — Complete)
-- Leakage-free booking-behaviour feature set (`LeadTime`, `TotalNights`, `WeekendShare`, `TotalGuests`, `HasKids`, `IsRepeatedGuest`, `HasParking`, `TotalOfSpecialRequests`, `MarketSegment`, `CustomerType`), strictly excluding `IsCanceled`, `ReservationStatus`, `ReservationStatusDate`, `AssignedRoomType`, `BookingChanges`, `DaysInWaitingList`, `PreviousCancellations`, and `ADR`.
-- Balanced mixed-type preprocessing + PCA retaining >= 90% variance, saved to `artifacts/clustering_preprocessor.joblib`.
-- Baseline vs. tuned comparison across **4 clustering algorithms** (`K-Means`, `Agglomerative`, `GMM`, `DBSCAN`) scored on the same fixed 10,000-row evaluation sample using Silhouette, Davies-Bouldin, Calinski-Harabasz, and multi-seed ARI stability.
-- Includes PCA scree plot, K-Means elbow/silhouette curves, truncated hierarchical dendrogram, GMM BIC plot, DBSCAN k-distance plot, 2D PCA comparison, and post-hoc business segment profiling.
-
-Run Task C via the CLI:
-
+### 2. Model Comparison & PCA / LDA Evaluation (Instant, Saved Outputs)
 ```bash
-python main.py cluster --prepare            # Build clustering data, PCA scree plot & saved preprocessor
-python main.py cluster --algorithm all      # Run all 4 algorithms (baseline + tuning), plots & interpretation
-python main.py cluster --algorithm kmeans   # Run a single algorithm (kmeans | agglomerative | gmm | dbscan)
-python main.py cluster --view               # View saved comparison, configs & segment profiles (no retraining)
-python main.py cluster --assign             # Assign a new booking to a segment using saved artifacts
+python main.py evaluate --task all            # Regression, Classification, PCA/LDA, and Clustering tables
+python main.py evaluate --task regression
+python main.py evaluate --task classification
+python main.py evaluate --task pca_lda        # View Original vs. PCA vs. LDA comparisons
+python main.py evaluate --task pca_lda --run-pca-lda   # Re-run Classification PCA/LDA experiment
 ```
 
-### 6. Model comparison and tuning
-- Compare baseline models
-- Tune hyperparameters using validation strategies
-- Save the best-performing settings
+### 3. Hyperparameter Tuning Inspection / Execution
+```bash
+python main.py tune --task all                # Inspect search spaces & best tuned configs (no retraining)
+python main.py tune --task regression --run   # Re-run Regression RandomizedSearchCV tuning
+python main.py tune --task regression --model lightgbm --run   # Re-run LightGBM Optuna tuning
+python main.py tune --task classification --run
+python main.py tune --task clustering --run
+```
 
-### 7. Outputs and artifacts
-- Save model metrics as CSV files
-- Save visualizations in `outputs/`
-- Save trained model artifacts in `artifacts/`
+### 4. Live Predictions Using Saved Artifacts (Zero Retraining)
+```bash
+# All 3 tasks together on one booking (ADR + Cancellation Risk + Customer Segment)
+python main.py predict --task all --input src/regression/sample_booking.json
+python main.py predict --task all --interactive
 
-### 8. Documentation
-- Keep milestone notes and summaries in `docs/`
-- Record assumptions, key findings, and limitations
+# Individual task predictions
+python main.py predict --task regression --input src/regression/sample_booking.json
+python main.py predict --task classification --input src/regression/sample_booking.json
+python main.py predict --task clustering --input src/regression/sample_booking.json
+```
 
-## Tools and libraries
+### 5. Task C — Clustering Commands
+```bash
+python main.py cluster --prepare              # Build clustering data, PCA scree plot & preprocessor artifact
+python main.py cluster --algorithm all        # Run all 4 algorithms (baseline + tuning), plots & interpretation
+python main.py cluster --algorithm kmeans     # Run a single algorithm (kmeans | agglomerative | gmm | dbscan)
+python main.py cluster --view                 # View saved comparison, configs & segment profiles
+python main.py cluster --assign               # Interactive segment assignment using saved artifacts
+```
 
-- Python
-- pandas
-- NumPy
-- scikit-learn
-- matplotlib
-- seaborn
-- joblib
+### 6. Fast-Rebuild Local Inference Artifacts & Run Tests
+```bash
+python main.py train --task regression --fast       # Rebuild artifacts/regression_best.joblib from saved best params
+python main.py train --task classification --fast   # Rebuild artifacts/classification_preprocessor.joblib
+python -m unittest discover -s tests -v             # Run all 15 regression & leakage unit tests
+```
 
-## Notes
+---
 
-This repository is structured as a scalable ML project template, but the actual modeling code can be added progressively as the project milestones advance.
+## Summary of Selected Models
 
-## Future improvements
+| Task | Models Evaluated (Baseline vs. Tuned) | Selected Deployed Model | Key Test / Evaluation Results |
+|---|---|---|---|
+| **Task A — Regression (`ADR`)** | LinearRegression, KNN, RandomForest, XGBoost, LightGBM (Optuna) + PCA comparison (23 PCs = 95.2% var) | **XGBoost (Tuned)** | Test **MAE = 7.87**, **RMSE = 14.18**, **R² = 0.8706** |
+| **Task B — Classification (`IsCanceled`)** | LogisticRegression, RandomForest, HistGradientBoosting (+ Country sensitivity + Original vs. PCA vs. LDA) | **Random Forest (Tuned, threshold = 0.435)** | Test **Accuracy = 79.46%**, **F1 = 0.7095**, **ROC-AUC = 0.8902**, **PR-AUC = 0.7883** |
+| **Task C — Clustering (Unsupervised)** | K-Means (full), Agglomerative (10k + dendrogram), GMM (full + BIC), DBSCAN (10k + k-distance knee) | **K-Means (Tuned, k = 5)** | **Silhouette = 0.2408**, **DB = 1.3172**, **CH = 2369.96**, **5-Seed ARI = 0.9940**; 5 segments separating unseen ADR (€97–€154) & cancel rate (20%–43%) |
 
-- Add separate scripts for each major task
-- Add unit tests for data validation and preprocessing
-- Implement a CLI for training and evaluation
-- Save inference-ready model files
-- Add a web or desktop interface if required by the project specification
+---
+
+## Submission Note (CSE382 Section 17)
+- Keep all generated `artifacts/*.joblib` files locally for the live discussion/demonstration.
+- Exclude `artifacts/*.joblib` binary files from the submitted ZIP archive; regenerate them cleanly anytime using the commands above.

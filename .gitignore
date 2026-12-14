@@ -1,6 +1,7 @@
-# Python bytecode
+# Python bytecode & local IDE settings
 __pycache__/
 *.py[cod]
+.vscode/
 
 # Logs
 logs

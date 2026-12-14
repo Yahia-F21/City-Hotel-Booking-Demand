@@ -3,6 +3,38 @@ project:
   name: City Hotel Booking Demand
   dataset_path: src/data/H2.csv
   random_state: 42
+  split_ratios:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+
+regression:
+  target: ADR
+  prediction_point: At booking creation
+  random_state: 42
+  cv_folds: 5
+  primary_metric: MAE
+  pca_variance_threshold: 0.95
+  selected_model: XGBoost (tuned)
+  search_spaces_file: src/regression/search_spaces.json
+  artifact_path: artifacts/regression_best.joblib
+  meta_path: artifacts/regression_meta.json
+  results_path: outputs/regression_results.csv
+
+classification:
+  target: IsCanceled
+  prediction_point: At booking creation
+  random_state: 42
+  cv_folds: 5
+  primary_metric: f1
+  include_country: true
+  pca_variance_threshold: 0.90
+  lda_components: 1
+  selected_model: RandomForest (tuned)
+  decision_threshold: 0.4350
+  artifact_path: artifacts/classification_best.joblib
+  preprocessor_path: artifacts/classification_preprocessor.joblib
+  results_path: outputs/classification_results.csv
 
 clustering:
   random_state: 42

@@ -2,7 +2,11 @@ pandas
 numpy
 scikit-learn
 scipy
+xgboost
+lightgbm
+optuna
 matplotlib
 seaborn
 joblib
 pyyaml
+pytest
