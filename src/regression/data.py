@@ -9,7 +9,7 @@ H2.csv itself; it imports that script and reuses, unchanged:
 * its 70 / 15 / 15 train / validation / test split (random_state = 42),
 * its ``make_preprocessor`` (StandardScaler + OneHotEncoder).
 
-We take the split *before* encoding (22 readable columns) so that the scaler
+We take the split *before* encoding (21 readable columns) so that the scaler
 and encoder can live inside our model pipeline. That way they are re-fitted
 on the training folds inside cross-validation and saved together with the
 model, which lets the app predict from a raw booking.
@@ -36,7 +36,7 @@ TARGET = "ADR"
 LEAKAGE_COLUMNS = (
     "ADR", "IsCanceled", "ReservationStatus", "ReservationStatusDate",
     "AssignedRoomType", "BookingChanges", "DaysInWaitingList", "Company",
-    "EstTotalPrice",
+    "EstTotalPrice", "RequiredCarParkingSpaces",
 )
 
 
