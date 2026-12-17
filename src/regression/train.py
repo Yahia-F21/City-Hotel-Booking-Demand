@@ -77,10 +77,7 @@ from sklearn.pipeline import Pipeline  # noqa: E402
 
 from src.regression.data import RegressionData, load_regression_data  # noqa: E402
 
-try:
-    from xgboost import XGBRegressor
-except ImportError:  # pragma: no cover - reported clearly at run time
-    XGBRegressor = None
+from xgboost import XGBRegressor  # noqa: E402
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -109,6 +106,7 @@ EXCLUDED_FEATURES = {
     "AssignedRoomType": "decided at check-in; differs from reserved room after upgrades",
     "BookingChanges": "accumulates between booking and arrival/cancellation",
     "DaysInWaitingList": "counted until confirmation, not fully known at creation",
+    "RequiredCarParkingSpaces": "never set for canceled bookings, so it is only known at arrival",
     "Company": "mostly missing; ID column with very high cardinality",
     "EstTotalPrice / any ADR-derived column": "computed from the target (direct leakage)",
     "ArrivalDateYear / Month / WeekNumber / DayOfMonth": (
@@ -126,14 +124,23 @@ def _model_factories() -> dict:
         "KNN": lambda: KNeighborsRegressor(),
         "RandomForest": lambda: RandomForestRegressor(random_state=SEED, n_jobs=1),
     }
-    if XGBRegressor is not None:
-        factories["XGBoost"] = lambda: XGBRegressor(
-            random_state=SEED, n_jobs=1, tree_method="hist", verbosity=0
-        )
+    factories["XGBoost"] = lambda: XGBRegressor(random_state=SEED, n_jobs=1, tree_method="hist", verbosity=0)
     return factories
 
 
 MODEL_FACTORIES = _model_factories()
+
+
+def _normalize(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalnum())
+
+
+def resolve_model_name(name: str) -> str:
+    """Accept any spelling, e.g. random_forest, randomforest or RandomForest."""
+    names = {_normalize(m): m for m in MODEL_FACTORIES}
+    if _normalize(name) not in names:
+        raise ValueError(f"Unknown regression model {name!r}. Choose from: {', '.join(MODEL_FACTORIES)}")
+    return names[_normalize(name)]
 
 
 def build_pipeline(model_name: str, data: RegressionData, params: dict | None = None,
@@ -228,7 +235,7 @@ def _jsonable(value):
 # Tuning
 # ---------------------------------------------------------------------------
 def tune_model(name: str, spec: dict, data: RegressionData, cv, n_iter_override: int | None = None):
-    """Run the search for one model. Returns (best_params, search_object, info)."""
+    """Run the search for one model. Returns (best_params, candidates_table, info)."""
     X_train, y_train = data.X_train, data.y_train
     space = {f"model__{k}": v for k, v in spec["space"].items()}
     tune_rows = spec.get("tune_rows")
@@ -257,7 +264,7 @@ def tune_model(name: str, spec: dict, data: RegressionData, cv, n_iter_override:
         "TuneTimeSec": tune_time,
         "SearchSpace": json.dumps(_jsonable(spec["space"])),
     }
-    return _jsonable(best_params), search, info
+    return _jsonable(best_params), search_table(name, search), info
 
 
 def search_table(name: str, search) -> pd.DataFrame:
@@ -467,6 +474,16 @@ def select_model(results: pd.DataFrame) -> pd.Series:
     return tied.sort_values(["TrainTimeSec", "CV_metric_mean"]).iloc[0]
 
 
+def _save_pca_comparison(results: pd.DataFrame, pca_info: dict, outputs: Path, figures: Path) -> None:
+    pca_table = results[results["Config"] == "tuned"].pivot(
+        index="Model", columns="Representation",
+        values=["CV_metric_mean", "Val_MAE", "Val_R2", "Test_MAE", "Test_R2", "TrainTimeSec"])
+    pca_table.columns = [f"{metric}_{rep}" for metric, rep in pca_table.columns]
+    pca_table.insert(0, "PCAComponents", pca_info["n_components"])
+    pca_table.to_csv(outputs / "regression_pca_comparison.csv")
+    plot_pca_comparison(results, figures / "regression_pca_comparison.png")
+
+
 def run(output_root: Path = PROJECT_ROOT,
         models: list[str] | None = None, n_iter_override: int | None = None) -> pd.DataFrame:
     outputs = output_root / "outputs"
@@ -486,8 +503,6 @@ def run(output_root: Path = PROJECT_ROOT,
     config = load_search_spaces()
     cv = KFold(n_splits=config["cv_folds"], shuffle=True, random_state=SEED)
     tunable = [m for m in config["models"] if m in MODEL_FACTORIES]
-    if XGBRegressor is None:
-        print("WARNING: xgboost is not installed; XGBoost is skipped (pip install xgboost).")
     if models:
         tunable = [m for m in tunable if m in models]
 
@@ -495,9 +510,11 @@ def run(output_root: Path = PROJECT_ROOT,
 
     def record(name, config_name, pipeline, cv_stats, train_time, extra, representation="original"):
         val = regression_metrics(y_val, pipeline.predict(X_val))
+        train = regression_metrics(y_train, pipeline.predict(X_train))
         rows.append({
             "Task": TASK, "Model": name, "Config": config_name, "Representation": representation,
             "CV_metric": "MAE", "CV_metric_mean": cv_stats[0], "CV_metric_std": cv_stats[1],
+            "Train_MAE": train["MAE"], "Train_RMSE": train["RMSE"], "Train_R2": train["R2"],
             "Val_MAE": val["MAE"], "Val_MSE": val["MSE"], "Val_RMSE": val["RMSE"], "Val_R2": val["R2"],
             "BestParams": extra.get("BestParams", "{}"), "TrainTimeSec": train_time, "Seed": SEED,
             **{k: v for k, v in extra.items() if k != "BestParams"},
@@ -527,10 +544,10 @@ def run(output_root: Path = PROJECT_ROOT,
                 "SearchMethod": "none (defaults)"})
 
         print(f"[{name}] tuning ...")
-        best_params, search, info = tune_model(name, spec, data, cv, n_iter_override)
+        best_params, candidates, info = tune_model(name, spec, data, cv, n_iter_override)
         print(f"  search done in {info['TuneTimeSec']:.1f}s on {info['TuneRows']} rows -> {best_params}")
         tuned_params[name] = best_params
-        search_tables.append(search_table(name, search))
+        search_tables.append(candidates)
 
         tuned = build_pipeline(name, data, best_params)
         stats = cv_mae(tuned, X_train, y_train, cv)  # same folds, all training rows
@@ -572,20 +589,15 @@ def run(output_root: Path = PROJECT_ROOT,
             results.loc[mask, f"Test_{metric}"] = value
 
     ordered = ["Task", "Model", "Config", "Representation", "CV_metric", "CV_metric_mean",
-               "CV_metric_std", "Val_MAE", "Val_MSE", "Val_RMSE", "Val_R2", "Test_MAE", "Test_MSE",
+               "CV_metric_std", "Train_MAE", "Train_RMSE", "Train_R2", "Val_MAE", "Val_MSE", "Val_RMSE", "Val_R2", "Test_MAE", "Test_MSE",
                "Test_RMSE", "Test_R2", "BestParams", "TrainTimeSec", "Seed", "Selected",
                "SearchMethod", "SearchCandidates", "TuneRows", "SearchCV_MAE", "TuneTimeSec", "SearchSpace"]
     results = results[[c for c in ordered if c in results.columns]]
     results.to_csv(outputs / "regression_results.csv", index=False)
     if search_tables:
         pd.concat(search_tables, ignore_index=True).to_csv(outputs / "regression_tuning_search.csv", index=False)
-    pca_table = results[results["Config"] == "tuned"].pivot(
-        index="Model", columns="Representation",
-        values=["CV_metric_mean", "Val_MAE", "Val_R2", "Test_MAE", "Test_R2", "TrainTimeSec"])
-    pca_table.columns = [f"{metric}_{rep}" for metric, rep in pca_table.columns]
-    pca_table.insert(0, "PCAComponents", pca_info["n_components"])
-    pca_table.to_csv(outputs / "regression_pca_comparison.csv")
-    plot_pca_comparison(results, figures / "regression_pca_comparison.png")
+    if tuned_params:
+        _save_pca_comparison(results, pca_info, outputs, figures)
 
     # ---- figures -----------------------------------------------------------
     winner = fitted[winner_key]
@@ -620,7 +632,7 @@ def run(output_root: Path = PROJECT_ROOT,
         "date_reference": data.date_reference,
         "input_note": (
             "The pipeline = preprocessor (StandardScaler + OneHotEncoder, fitted on the "
-            "training split) -> model. It takes the 22 'input_columns' produced by "
+            "training split) -> model. It takes the 21 'input_columns' produced by "
             "preprocessing_regression.py's feature engineering (date = days since "
             "'date_reference' + 1; LeadTime and previous-booking counts are log1p)."
         ),
@@ -639,7 +651,7 @@ def run(output_root: Path = PROJECT_ROOT,
     with open(artifacts / "regression_meta.json", "w", encoding="utf-8") as handle:
         json.dump(_jsonable(meta), handle, indent=2)
 
-    show = ["Model", "Config", "Representation", "CV_metric_mean", "CV_metric_std", "Val_MAE", "Val_RMSE", "Val_R2",
+    show = ["Model", "Config", "Representation", "CV_metric_mean", "CV_metric_std", "Train_MAE", "Train_R2", "Val_MAE", "Val_RMSE", "Val_R2",
             "Test_MAE", "Test_RMSE", "Test_R2", "TrainTimeSec"]
     print("\n" + results[show].round(4).to_string(index=False))
     print(f"\nSaved: {outputs / 'regression_results.csv'}")
@@ -647,15 +659,39 @@ def run(output_root: Path = PROJECT_ROOT,
     return results
 
 
+def rebuild_selected() -> str:
+    """Refit the selected configuration from its saved parameters, without any search."""
+    artifacts = PROJECT_ROOT / "artifacts"
+    meta_path = artifacts / "regression_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    data = load_regression_data()
+    pipeline = _with_parallel_fit(build_pipeline(meta["model_name"], data, meta["params"]))
+    pipeline.fit(data.X_train, data.y_train)
+    meta["metrics"]["validation"] = regression_metrics(data.y_val, pipeline.predict(data.X_val))
+    meta["metrics"]["test"] = regression_metrics(data.y_test, pipeline.predict(data.X_test))
+    joblib.dump(pipeline, artifacts / "regression_best.joblib", compress=3)
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta["model_name"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Member 3: ADR regression training, tuning and selection")
-    parser.add_argument("--models", nargs="*", help="subset of models to run (default: all)")
+    parser.add_argument("--models", nargs="*", help="run only these models; results go to outputs/partial_runs/")
     parser.add_argument("--n-iter", type=int, default=None,
                         help="override n_iter of every randomized search (e.g. 2 for a smoke test)")
     parser.add_argument("--output-root", type=Path, default=PROJECT_ROOT,
                         help="folder that receives outputs/ and artifacts/ (default: project root)")
     args = parser.parse_args()
-    run(output_root=args.output_root, models=args.models, n_iter_override=args.n_iter)
+    try:
+        models = [resolve_model_name(m) for m in args.models or []]
+    except ValueError as error:
+        parser.error(str(error))
+    output_root = args.output_root
+    if models and output_root == PROJECT_ROOT:
+        # A subset must never replace the full comparison or the deployed model.
+        output_root = PROJECT_ROOT / "outputs" / "partial_runs"
+        print("Partial run: the deployed model and comparison table will not be changed.")
+    run(output_root=output_root, models=models, n_iter_override=args.n_iter)
 
 
 if __name__ == "__main__":
