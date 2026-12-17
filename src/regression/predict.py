@@ -41,7 +41,7 @@ def load_artifact():
     if not ARTIFACT_PATH.exists() or not META_PATH.exists():
         raise FileNotFoundError(
             "No saved regression model found in artifacts/. Create it first with:\n"
-            "    python src/regression/train.py"
+            "    python main.py train --task regression --fast"
         )
     pipeline = joblib.load(ARTIFACT_PATH)
     with open(META_PATH, encoding="utf-8") as handle:

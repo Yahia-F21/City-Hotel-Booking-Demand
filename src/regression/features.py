@@ -1,4 +1,4 @@
-"""Turn a raw booking (H2 source labels) into the 22 regression input columns.
+"""Turn a raw booking (H2 source labels) into the 21 regression input columns.
 
 This repeats, for ONE new booking, the row-wise steps that
 ``src/preprocessing/preprocessing_regression.py`` applies to the dataset:
@@ -37,12 +37,12 @@ RAW_FIELDS = {
     "Meal": str, "Country": str, "MarketSegment": str, "DistributionChannel": str,
     "IsRepeatedGuest": int, "PreviousCancellations": int, "PreviousBookingsNotCanceled": int,
     "ReservedRoomType": str, "DepositType": str, "Agent": str, "CustomerType": str,
-    "RequiredCarParkingSpaces": int, "TotalOfSpecialRequests": int,
+    "TotalOfSpecialRequests": int,
 }
 OPTIONAL_FIELDS = {"Children": 0, "Country": "unknown", "Agent": "NULL"}  # missing -> same fill as preprocessing
 
 
-def _clean(booking: dict) -> dict:
+def clean_booking(booking: dict) -> dict:
     """Check the fields, apply the same fills as preprocessing, convert types."""
     clean = {}
     for field, kind in RAW_FIELDS.items():
@@ -76,8 +76,8 @@ def _clean(booking: dict) -> dict:
 
 
 def booking_to_features(booking: dict, date_reference: str) -> pd.DataFrame:
-    """One raw booking -> a one-row DataFrame with the 22 model input columns."""
-    b = _clean(booking)
+    """One raw booking -> a one-row DataFrame with the 21 model input columns."""
+    b = clean_booking(booking)
     arrival = date(b["ArrivalDateYear"], MONTHS.index(b["ArrivalDateMonth"]) + 1,
                    b["ArrivalDateDayOfMonth"])
     has_agent = b["Agent"].upper() != "NULL"
@@ -94,7 +94,6 @@ def booking_to_features(booking: dict, date_reference: str) -> pd.DataFrame:
         "PreviousCancellations": np.log1p(b["PreviousCancellations"]),
         "PreviousBookingsNotCanceled": np.log1p(b["PreviousBookingsNotCanceled"]),
         "HasPrevCancellation": int(b["PreviousCancellations"] > 0),
-        "RequiredCarParkingSpaces": b["RequiredCarParkingSpaces"],
         "TotalOfSpecialRequests": b["TotalOfSpecialRequests"],
         "HasAgent": int(has_agent),
         "Meal": b["Meal"],
