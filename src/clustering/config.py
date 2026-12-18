@@ -68,13 +68,6 @@ DEFAULT_CLUSTERING_CONFIG: Dict[str, Any] = {
             "covariance_type": ["full", "tied", "diag", "spherical"],
         },
     },
-    "dbscan": {
-        "baseline": {"eps": 0.5, "min_samples": 5},
-        "grid": {
-            "min_samples": [10, 20, 50, 100],
-            "eps_multipliers": [0.5, 0.7, 0.85, 1.0, 1.15, 1.3, 1.5],
-        },
-    },
 }
 
 

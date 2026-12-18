@@ -5,7 +5,7 @@ Key design points (CSE382 Sections 10, 11, 12):
   same fixed random sample (`eval_indices`, default 10,000 rows, seed=42).
 - No supervised labels (`IsCanceled`, `ADR`) are ever used to evaluate or tune.
 - Configurations with degenerate tiny clusters (< min_cluster_pct) or excessive
-  DBSCAN noise (> max_noise_pct) are flagged `Valid = False`.
+  unassigned noise (> max_noise_pct) are flagged `Valid = False`.
 - Stability is measured via pairwise Adjusted Rand Index (ARI) across multiple
   random seeds.
 """
@@ -57,7 +57,7 @@ def evaluate_clustering(
     X : np.ndarray
         Feature matrix aligned with `labels` (either full dataset or sample).
     labels : np.ndarray
-        Cluster assignments (`-1` denotes noise for DBSCAN).
+        Cluster assignments (`-1` denotes unassigned noise, if any).
     fit_time_sec : float
         Wall-clock training/fitting duration in seconds.
     eval_indices : np.ndarray | None
@@ -102,7 +102,7 @@ def evaluate_clustering(
         X_eval = X
         y_eval = labels_arr
 
-    # Exclude DBSCAN noise points when computing geometry-based internal indices
+    # Exclude unassigned noise points (-1), if any, when computing internal indices
     keep = y_eval != -1
     X_clean = X_eval[keep]
     y_clean = y_eval[keep]

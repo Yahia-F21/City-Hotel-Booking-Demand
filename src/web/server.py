@@ -282,12 +282,11 @@ def get_overview() -> Dict[str, Any]:
     ]
     cl_figs = [
         ("PCA Scree & Cumulative Variance (5 PCs = 95.1%)", "/outputs/clustering/pca_scree.png"),
-        ("Baseline vs. Tuned (4 Algorithms)", "/outputs/clustering/baseline_vs_tuned.png"),
+        ("Baseline vs. Tuned (3 Algorithms)", "/outputs/clustering/baseline_vs_tuned.png"),
         ("K-Means Elbow & Validation Curves", "/outputs/clustering/kmeans_elbow_silhouette.png"),
         ("Agglomerative Truncated Dendrogram", "/outputs/clustering/dendrogram.png"),
         ("GMM BIC & Silhouette Curves", "/outputs/clustering/gmm_bic.png"),
-        ("DBSCAN k-Distance Knee Plot", "/outputs/clustering/dbscan_kdistance.png"),
-        ("2D PCA Cluster Comparison (All 4 Tuned)", "/outputs/clustering/clusters_pca_2d.png"),
+        ("2D PCA Cluster Comparison (All 3 Tuned)", "/outputs/clustering/clusters_pca_2d.png"),
         ("Segment Behavioural Z-Score Heatmap", "/outputs/clustering/cluster_profile_heatmap.png"),
         ("LeadTime & Post-Hoc ADR Boxplots", "/outputs/clustering/cluster_adr_leadtime_boxplots.png"),
         ("MarketSegment Mix & Post-Hoc Outcomes", "/outputs/clustering/cluster_market_segment_bar.png"),

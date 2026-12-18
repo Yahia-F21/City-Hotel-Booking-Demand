@@ -1,7 +1,7 @@
 """Orchestrator for Task C (Clustering): baseline, tuning, comparison & plots.
 
-Supports running a single algorithm or all four algorithms (`kmeans`,
-`agglomerative`, `gmm`, `dbscan`) on the shared preprocessing output and fixed
+Supports running a single algorithm or all three algorithms (`kmeans`,
+`agglomerative`, `gmm`) on the shared preprocessing output and fixed
 10,000-row evaluation sample.
 
 Outputs saved to `outputs/clustering/`:
@@ -13,7 +13,6 @@ Outputs saved to `outputs/clustering/`:
     - `kmeans_elbow_silhouette.png`
     - `dendrogram.png`
     - `gmm_bic.png`
-    - `dbscan_kdistance.png`
     - `baseline_vs_tuned.png`
     - `clusters_pca_2d.png`
 
@@ -185,31 +184,6 @@ def plot_gmm_bic(tuning_df: pd.DataFrame, best_params: Dict[str, Any], output_pa
     plt.close(fig)
 
 
-def plot_dbscan_kdistance(kdist_curves: Dict[int, Dict[str, Any]], output_path: Path) -> None:
-    """Plot sorted k-distance curves with automatic knee points for DBSCAN eps selection."""
-    fig, ax = plt.subplots(figsize=(9.5, 5.5))
-    palette = ["#2E86AB", "#2B9348", "#F18F01", "#D1495B"]
-
-    for idx, (ms, info) in enumerate(sorted(kdist_curves.items())):
-        dists = info["sorted_distances"]
-        knee_idx = info["knee_idx"]
-        knee_eps = info["knee_eps"]
-        color = palette[idx % len(palette)]
-
-        ax.plot(np.arange(len(dists)), dists, color=color, linewidth=1.8, label=f"k={ms} (knee eps={knee_eps:.3f})")
-        ax.scatter([knee_idx], [knee_eps], color=color, edgecolor="black", s=55, zorder=5)
-
-    ax.set_title("DBSCAN k-Distance Plot (Knee Suggests eps)", fontsize=12, fontweight="bold")
-    ax.set_xlabel("Points Sorted by Distance to k-th Nearest Neighbor")
-    ax.set_ylabel("k-th Nearest Neighbor Distance (Euclidean in PCA space)")
-    ax.grid(True, linestyle=":", alpha=0.6)
-    ax.legend(loc="upper left")
-
-    fig.tight_layout()
-    fig.savefig(output_path, dpi=300)
-    plt.close(fig)
-
-
 def plot_baseline_vs_tuned(comp_df: pd.DataFrame, output_path: Path) -> None:
     """Grouped bar chart comparing Baseline vs. Tuned Silhouette & Davies-Bouldin."""
     algos = list(dict.fromkeys(comp_df["algorithm"].tolist()))
@@ -270,10 +244,10 @@ def plot_clusters_pca_2d(
 ) -> None:
     """Side-by-side 2D PCA projections (PC1 vs PC2) for every tuned algorithm."""
     n = len(results)
-    ncols = 2 if n > 1 else 1
+    ncols = 3 if n == 3 else (2 if n > 1 else 1)
     nrows = int(np.ceil(n / ncols))
 
-    fig, axes = plt.subplots(nrows, ncols, figsize=(7 * ncols, 5.5 * nrows), squeeze=False)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(6.0 * ncols, 5.4 * nrows), squeeze=False)
     flat_axes = axes.flatten()
 
     for idx, res in enumerate(results):
@@ -453,7 +427,7 @@ def run_clustering_experiments(
     )
     precomputed_dist = compute_eval_distance_matrix(X_full[eval_indices])
 
-    algo_keys = algorithms or ["kmeans", "agglomerative", "gmm", "dbscan"]
+    algo_keys = algorithms or ["kmeans", "agglomerative", "gmm"]
     algo_keys = [a.lower() for a in algo_keys]
     for k in algo_keys:
         if k not in ALGORITHM_RUNNERS:
@@ -530,11 +504,6 @@ def run_clustering_experiments(
                 res["tuning_df"],
                 best_params=tuned["params_dict"],
                 output_path=output_dir / "gmm_bic.png",
-            )
-        elif key == "dbscan":
-            plot_dbscan_kdistance(
-                res["kdist_curves"],
-                output_path=output_dir / "dbscan_kdistance.png",
             )
 
         for row in (base, tuned):
@@ -622,7 +591,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run CSE382 Task C clustering experiments.")
     parser.add_argument(
         "--algorithm",
-        choices=["all", "kmeans", "agglomerative", "gmm", "dbscan"],
+        choices=["all", "kmeans", "agglomerative", "gmm"],
         default="all",
         help="Which clustering algorithm to run (default: all).",
     )

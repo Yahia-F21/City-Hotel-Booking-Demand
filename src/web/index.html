@@ -1467,7 +1467,7 @@
   <section id="tab-clustering" class="tab-panel">
     <div class="hero-banner">
       <div>
-        <h2>Task C — Unsupervised Guest Segmentation (4 Algorithms)</h2>
+        <h2>Task C — Unsupervised Guest Segmentation (3 Algorithms)</h2>
         <p>Built exclusively from behavioral booking inputs (18 encoded features → 5 PCA components = 95.08% variance). <strong>ADR and IsCanceled are strictly excluded from inputs</strong> and inspected only post-hoc. Selected <strong>K-Means (k=5)</strong> balances internal validity, stability (5-seed ARI = 0.9940), and 5 actionable guest personas.</p>
       </div>
       <span class="badge green">Deployed: K-Means (k=5) • ARI 0.9940</span>
@@ -1475,7 +1475,7 @@
 
     <div class="card section-gap">
       <div class="card-header">
-        <div class="card-title">📋 4-Algorithm Unsupervised Comparison (Baseline vs. Tuned)</div>
+        <div class="card-title">📋 3-Algorithm Unsupervised Comparison (Baseline vs. Tuned)</div>
         <span class="badge">outputs/clustering/clustering_comparison.csv</span>
       </div>
       <div class="table-wrap" id="clusterCompWrap"></div>
@@ -2325,7 +2325,6 @@
           { key: "davies_bouldin", label: "Davies-Bouldin ↓", fmt: (v) => fmtNum(v, 4) },
           { key: "calinski_harabasz", label: "Calinski-Harabasz ↑", fmt: (v) => fmtNum(v, 1) },
           { key: "smallest_cluster_pct", label: "Min Share %", fmt: (v) => fmtNum(v, 2) },
-          { key: "noise_pct", label: "Noise %", fmt: (v) => fmtNum(v, 2) },
           { key: "stability_ari_mean", label: "5-Seed ARI", fmt: (v) => fmtNum(v, 4) },
           { key: "fit_time_sec", label: "Fit (s)", fmt: (v) => fmtNum(v, 3) },
           { key: "fit_scope", label: "Fit Scope" },

@@ -81,7 +81,7 @@ class ClusteringFeatureBuilder(BaseEstimator, TransformerMixin):
 class BlockWeightedOneHotEncoder(BaseEstimator, TransformerMixin):
     """One-hot encode a single categorical column and scale by 1 / sqrt(L).
 
-    Why: in Euclidean distance (K-Means, Ward, DBSCAN), an unscaled one-hot
+    Why: in Euclidean distance (K-Means, Ward, GMM), an unscaled one-hot
     variable with L levels contributes differently than a single standardized
     numeric feature. Scaling each one-hot block by 1 / sqrt(L) gives each
     categorical attribute a balanced, well-behaved contribution to distance.

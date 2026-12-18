@@ -333,7 +333,7 @@ def handle_evaluate_command(args: argparse.Namespace) -> None:
     if task in ("clustering", "all"):
         cl_csv = PROJECT_ROOT / "outputs" / "clustering" / "clustering_comparison.csv"
         prof_csv = PROJECT_ROOT / "outputs" / "clustering" / "cluster_profiles.csv"
-        print("\n[Task C — Unsupervised Clustering (4 Algorithms, Baseline vs. Tuned)]")
+        print("\n[Task C — Unsupervised Clustering (3 Algorithms, Baseline vs. Tuned)]")
         if cl_csv.exists():
             cols = ["algorithm", "version", "n_clusters", "silhouette", "davies_bouldin", "calinski_harabasz", "smallest_cluster_pct", "noise_pct", "stability_ari_mean", "valid"]
             df_cl = pd.read_csv(cl_csv)
@@ -640,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
     # cluster (full Task C CLI)
     cluster_p = subparsers.add_parser("cluster", help="Run, inspect, or use Task C unsupervised clustering models.")
     cluster_p.add_argument("--prepare", action="store_true", help="Rebuild clustering datasets, PCA scree plot & preprocessor artifact.")
-    cluster_p.add_argument("--algorithm", choices=["all", "kmeans", "agglomerative", "gmm", "dbscan"], default=None)
+    cluster_p.add_argument("--algorithm", choices=["all", "kmeans", "agglomerative", "gmm"], default=None)
     cluster_p.add_argument("--interpret", action="store_true", help="Generate segment profiles, descriptions, and profiling charts.")
     cluster_p.add_argument("--view", action="store_true", help="Display saved clustering comparison, configs & segment profiles.")
     cluster_p.add_argument("--assign", action="store_true", help="Assign a new booking to a segment using saved artifacts.")

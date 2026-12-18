@@ -115,7 +115,8 @@ class TestWebAPI(unittest.TestCase):
         self.assertGreaterEqual(len(ov["regression"]["results"]), 9)
         self.assertGreaterEqual(len(ov["classification"]["results"]), 7)
         self.assertGreaterEqual(len(ov["pca_lda"]["classification_pca_lda"]), 6)
-        self.assertGreaterEqual(len(ov["clustering"]["comparison"]), 8)
+        self.assertGreaterEqual(len(ov["clustering"]["comparison"]), 6)
+        self.assertNotIn("DBSCAN", ov["clustering"]["best_configs"].get("algorithms", {}))
 
         # Verify Section 11 & 12 search spaces + best configs + fit times are exposed
         self.assertIn("XGBoost", ov["regression"]["search_spaces"].get("models", {}))

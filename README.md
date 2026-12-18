@@ -81,7 +81,7 @@ python app.py
 
 Then open **http://127.0.0.1:8000** (opens automatically unless `--no-browser` is passed). The GUI provides:
 - **Real-Time Predictor:** Live debounced multi-task inference (`<100 ms`), 5 one-click guest presets, animated cancellation probability gauge with threshold marker, optional quoted-ADR what-if override, and live comparison log.
-- **Analytics & Visuals Tabs:** Dataset & EDA, Regression (ADR), Classification (IsCanceled), PCA & LDA (Section 9), and Clustering (4 algorithms + 5 guest personas + clickable full-resolution figures).
+- **Analytics & Visuals Tabs:** Dataset & EDA, Regression (ADR), Classification (IsCanceled), PCA & LDA (Section 9), and Clustering (3 algorithms + 5 guest personas + clickable full-resolution figures).
 - **Artifact Manager:** Inspect all 5 saved `.joblib` artifacts and trigger fast local rebuilds on demand.
 
 ---
@@ -128,8 +128,8 @@ python main.py predict --task clustering --input src/regression/sample_booking.j
 ### 5. Task C — Clustering Commands
 ```bash
 python main.py cluster --prepare              # Build clustering data, PCA scree plot & preprocessor artifact
-python main.py cluster --algorithm all        # Run all 4 algorithms (baseline + tuning), plots & interpretation
-python main.py cluster --algorithm kmeans     # Run a single algorithm (kmeans | agglomerative | gmm | dbscan)
+python main.py cluster --algorithm all        # Run all 3 algorithms (baseline + tuning), plots & interpretation
+python main.py cluster --algorithm kmeans     # Run a single algorithm (kmeans | agglomerative | gmm)
 python main.py cluster --view                 # View saved comparison, configs & segment profiles
 python main.py cluster --assign               # Interactive segment assignment using saved artifacts
 ```
@@ -149,7 +149,7 @@ python -m unittest discover -s tests -v             # Run all 15 regression & le
 |---|---|---|---|
 | **Task A — Regression (`ADR`)** | LinearRegression, KNN, RandomForest, XGBoost, LightGBM (Optuna) + PCA comparison (23 PCs = 95.2% var) | **XGBoost (Tuned)** | Test **MAE = 7.87**, **RMSE = 14.18**, **R² = 0.8706** |
 | **Task B — Classification (`IsCanceled`)** | LogisticRegression, RandomForest, HistGradientBoosting (+ Country sensitivity + Original vs. PCA vs. LDA) | **Random Forest (Tuned, threshold = 0.435)** | Test **Accuracy = 79.46%**, **F1 = 0.7095**, **ROC-AUC = 0.8902**, **PR-AUC = 0.7883** |
-| **Task C — Clustering (Unsupervised)** | K-Means (full), Agglomerative (10k + dendrogram), GMM (full + BIC), DBSCAN (10k + k-distance knee) | **K-Means (Tuned, k = 5)** | **Silhouette = 0.2408**, **DB = 1.3172**, **CH = 2369.96**, **5-Seed ARI = 0.9940**; 5 segments separating unseen ADR (€97–€154) & cancel rate (20%–43%) |
+| **Task C — Clustering (Unsupervised)** | K-Means (full), Agglomerative (10k + dendrogram), GMM (full + BIC) | **K-Means (Tuned, k = 5)** | **Silhouette = 0.2408**, **DB = 1.3172**, **CH = 2369.96**, **5-Seed ARI = 0.9940**; 5 segments separating unseen ADR (€97–€154) & cancel rate (20%–43%) |
 
 ---
 
