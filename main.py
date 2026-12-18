@@ -348,6 +348,7 @@ def handle_evaluate_command(args: argparse.Namespace) -> None:
 # 5. `predict` — Live Saved-Artifact Inference (Regression / Classification / All)
 # ---------------------------------------------------------------------------
 def handle_predict_command(args: argparse.Namespace) -> None:
+    """Predict from saved artifacts only: ADR, cancellation and customer segment."""
     task = args.task
     booking = _load_booking_for_predict(args, ask_adr=(task == "classification"))
 
@@ -604,6 +605,7 @@ def handle_gui_command(args: argparse.Namespace) -> None:
 # CLI Argument Parser
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
+    """Define every CLI sub-command and its options."""
     parser = argparse.ArgumentParser(
         prog="main.py",
         description="CSE382 End-to-End Machine Learning CLI — City Hotel Booking Demand (H2)",
