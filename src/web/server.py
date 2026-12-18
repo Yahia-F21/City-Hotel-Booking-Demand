@@ -301,12 +301,52 @@ def get_overview() -> Dict[str, Any]:
                 out.append({"title": title, "url": url})
         return out
 
+    from src.classification.train import (
+        CV_SPLITS as CLS_CV_SPLITS,
+        PRIMARY_METRIC as CLS_PRIMARY_METRIC,
+        SEARCH_ITERATIONS as CLS_SEARCH_ITERATIONS,
+        _model_specs as _cls_model_specs,
+    )
+
+    cls_search_spaces = {
+        "search_method": f"RandomizedSearchCV (n_iter={CLS_SEARCH_ITERATIONS})",
+        "cv_folds": CLS_CV_SPLITS,
+        "optimization_metric": f"Stratified {CLS_CV_SPLITS}-fold CV {CLS_PRIMARY_METRIC.upper()} + Validation F1 decision threshold",
+        "selection_rule": "Highest mean Stratified 5-fold CV F1; ties broken by lower CV std, then shorter CV wall time.",
+        "models": {
+            name: {
+                "n_iter": CLS_SEARCH_ITERATIONS,
+                "space": spec["params"],
+            }
+            for name, spec in _cls_model_specs().items()
+        },
+    }
+
+    lgbm_search_space = {
+        "search_method": "Optuna TPESampler (30 trials)",
+        "cv_folds": 5,
+        "optimization_metric": "5-fold CV RMSE (neg_root_mean_squared_error)",
+        "space": {
+            "n_estimators": "int [100..1000, step=50]",
+            "learning_rate": "float [0.01..0.20, log]",
+            "num_leaves": "int [15..127]",
+            "max_depth": "int [4..16]",
+            "min_child_samples": "int [10..100]",
+            "subsample": "float [0.6..1.0]",
+            "colsample_bytree": "float [0.5..1.0]",
+            "reg_alpha": "float [1e-8..10.0, log]",
+            "reg_lambda": "float [1e-8..10.0, log]",
+        },
+    }
+
     return {
         "artifacts": _artifact_status(),
         "eda": _EDA_CACHE or {},
         "regression": {
             "results": _df_to_clean_records(OUTPUTS_DIR / "regression_results.csv"),
             "lgbm_results": _df_to_clean_records(OUTPUTS_DIR / "regression_lgbm_comparison.csv"),
+            "lgbm_history": _df_to_clean_records(OUTPUTS_DIR / "regression_lgbm_tuning_history.csv"),
+            "lgbm_search_space": lgbm_search_space,
             "pca_comparison": _df_to_clean_records(OUTPUTS_DIR / "regression_pca_comparison.csv"),
             "meta": _read_json_safe(ARTIFACTS_DIR / "regression_meta.json"),
             "search_spaces": _read_json_safe(PROJECT_ROOT / "src" / "regression" / "search_spaces.json"),
@@ -318,6 +358,7 @@ def get_overview() -> Dict[str, Any]:
             "error_analysis": _df_to_clean_records(OUTPUTS_DIR / "classification_error_analysis.csv"),
             "feature_audit": _df_to_clean_records(OUTPUTS_DIR / "classification_feature_audit.csv"),
             "handoff": _read_json_safe(OUTPUTS_DIR / "classification_member1_handoff.json"),
+            "search_spaces": cls_search_spaces,
             "figures": _only_existing(cls_figs),
         },
         "pca_lda": {

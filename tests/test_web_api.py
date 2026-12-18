@@ -117,6 +117,14 @@ class TestWebAPI(unittest.TestCase):
         self.assertGreaterEqual(len(ov["pca_lda"]["classification_pca_lda"]), 6)
         self.assertGreaterEqual(len(ov["clustering"]["comparison"]), 8)
 
+        # Verify Section 11 & 12 search spaces + best configs + fit times are exposed
+        self.assertIn("XGBoost", ov["regression"]["search_spaces"].get("models", {}))
+        self.assertIn("space", ov["regression"]["lgbm_search_space"])
+        self.assertGreaterEqual(len(ov["regression"]["lgbm_history"]), 1)
+        self.assertIn("random_forest", ov["classification"]["search_spaces"].get("models", {}))
+        self.assertIn("K-Means", ov["clustering"]["best_configs"].get("algorithms", {}))
+        self.assertFalse(ov["clustering"]["best_configs"]["evaluation_protocol"]["target_labels_used_in_tuning"])
+
         all_fig_urls = list(ov["eda"]["eda_plots"])
         for sec in ("regression", "classification", "pca_lda", "clustering"):
             for fig in ov[sec]["figures"]:
@@ -133,6 +141,9 @@ class TestWebAPI(unittest.TestCase):
         self.assertIn("/api/predict", text)
         self.assertIn("/api/overview", text)
         self.assertIn("/api/health", text)
+        self.assertIn("regTuningWrap", text)
+        self.assertIn("clsTuningWrap", text)
+        self.assertIn("clusterTuningWrap", text)
         # Verify zero external CDN dependencies
         self.assertNotIn("https://cdn", text)
         self.assertNotIn("https://unpkg", text)

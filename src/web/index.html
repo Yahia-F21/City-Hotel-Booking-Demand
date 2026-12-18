@@ -741,6 +741,95 @@
     }
     .persona-card p { font-size: 12.6px; color: var(--text-soft); }
 
+    /* Hyperparameter Search Space & Best Config Cards (Sections 11 & 12) */
+    .protocol-strip {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--accent) 9%, var(--bg-input));
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+      font-size: 12.6px;
+      color: var(--text-soft);
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .protocol-strip strong { color: var(--text); }
+    .tuning-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .tuning-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tuning-card.winner {
+      border-color: color-mix(in srgb, var(--emerald) 55%, transparent);
+      background: color-mix(in srgb, var(--emerald) 6%, var(--bg-input));
+    }
+    .tuning-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tuning-name { font-size: 14.5px; font-weight: 800; color: var(--text); }
+    .tuning-sub {
+      font-size: 11.8px;
+      color: var(--text-muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tuning-block-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .param-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+    }
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+      border: 1px solid var(--border);
+    }
+    .param-key { color: var(--accent); font-weight: 600; flex-shrink: 0; }
+    .param-val { color: var(--text-soft); text-align: right; word-break: break-word; }
+    .best-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .best-chip {
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--emerald) 14%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--emerald) 38%, transparent);
+      color: var(--text);
+    }
+    .best-chip b { color: var(--emerald); }
+
     .section-gap { margin-bottom: 22px; }
     .section-title {
       font-size: 15.5px;
@@ -1294,6 +1383,14 @@
       <div class="table-wrap" id="lgbmTableWrap"></div>
     </div>
 
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">⚙️ Hyperparameter Search Spaces, Optimization Metric &amp; Best Configs (Sec. 11 &amp; 12)</div>
+        <span class="badge purple">search_spaces.json • regression_meta.json</span>
+      </div>
+      <div id="regTuningWrap"></div>
+    </div>
+
     <div class="section-title">📈 Regression Evaluation &amp; Diagnostic Plots</div>
     <div id="regGallery" class="gallery-grid"></div>
   </section>
@@ -1314,6 +1411,14 @@
         <span class="badge">outputs/classification_results.csv</span>
       </div>
       <div class="table-wrap" id="clsTableWrap"></div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">⚙️ Hyperparameter Search Spaces, Optimization Metric &amp; Best Configs (Sec. 11 &amp; 12)</div>
+        <span class="badge purple">src/classification/train.py • classification_results.csv</span>
+      </div>
+      <div id="clsTuningWrap"></div>
     </div>
 
     <div class="card section-gap">
@@ -1375,6 +1480,14 @@
       </div>
       <div class="table-wrap" id="clusterCompWrap"></div>
       <div id="clusterRationale" class="action-callout" style="margin-top: 14px; border-left-color: var(--accent);"></div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">⚙️ Unsupervised Search Spaces, Optimization Protocol &amp; Best Configs (Sec. 11 &amp; 12)</div>
+        <span class="badge purple">config.yaml • outputs/clustering/best_configs.json</span>
+      </div>
+      <div id="clusterTuningWrap"></div>
     </div>
 
     <div class="section-title">👥 Discovered Customer Segments (Post-Hoc Outcomes Validated)</div>
@@ -1922,6 +2035,39 @@
     });
   }
 
+  function formatParamValue(v) {
+    if (Array.isArray(v)) return `[${v.map((x) => (x === null ? "None" : String(x))).join(", ")}]`;
+    if (v && typeof v === "object") {
+      return Object.entries(v).map(([k, val]) => `${k}: ${val}`).join(", ");
+    }
+    if (v === null) return "None";
+    if (typeof v === "number" && !Number.isInteger(v)) return Number(v).toPrecision(4);
+    return String(v);
+  }
+
+  function renderSpaceRows(spaceObj) {
+    if (!spaceObj || !Object.keys(spaceObj).length) return `<div class="muted">No tunable parameters.</div>`;
+    return `<div class="param-list">${Object.entries(spaceObj).map(([k, v]) => `
+      <div class="param-row">
+        <span class="param-key">${escapeHtml(k)}</span>
+        <span class="param-val">${escapeHtml(formatParamValue(v))}</span>
+      </div>
+    `).join("")}</div>`;
+  }
+
+  function renderBestChips(paramsObj) {
+    if (!paramsObj || !Object.keys(paramsObj).length) return `<span class="muted">Library defaults</span>`;
+    return `<div class="best-chips">${Object.entries(paramsObj).map(([k, v]) => `
+      <span class="best-chip"><b>${escapeHtml(k)}</b>=${escapeHtml(formatParamValue(v))}</span>
+    `).join("")}</div>`;
+  }
+
+  function safeJsonParse(str) {
+    if (!str) return {};
+    if (typeof str === "object") return str;
+    try { return JSON.parse(str); } catch { return {}; }
+  }
+
   async function loadOverview() {
     try {
       const resp = await fetch("/api/overview");
@@ -1964,6 +2110,7 @@
           { key: "Test_RMSE", label: "Test RMSE", fmt: (v) => fmtNum(v, 3) },
           { key: "Test_R2", label: "Test R²", fmt: (v) => fmtNum(v, 4) },
           { key: "TrainTimeSec", label: "Fit (s)", fmt: (v) => fmtNum(v, 2) },
+          { key: "TuneTimeSec", label: "Tune (s)", fmt: (v) => fmtNum(v, 2) },
           { key: "Selected", label: "Selected", fmt: (v) => v ? `<span class="badge green">★ Deployed</span>` : "—" },
         ],
         (r) => Boolean(r.Selected)
@@ -1982,6 +2129,78 @@
         ],
         (r) => String(r.Model).includes("Optuna")
       );
+
+      // 2b. Regression Tuning Search Spaces & Best Hyperparameters Card
+      const regSs = data.regression.search_spaces || {};
+      const regMeta = data.regression.meta || {};
+      const regModels = regSs.models || {};
+      const regTunedRows = (data.regression.results || []).filter((r) => r.Config === "tuned" && r.Representation === "original");
+      const lgbmHist = (data.regression.lgbm_history || [])[0] || null;
+      const lgbmSs = data.regression.lgbm_search_space || {};
+
+      const regCards = Object.entries(regModels).map(([mName, spec]) => {
+        const row = regTunedRows.find((r) => r.Model === mName) || {};
+        const bestParams = (regMeta.tuned_params && regMeta.tuned_params[mName]) || safeJsonParse(row.BestParams);
+        const isWinner = regMeta.model_name === mName;
+        return `
+          <div class="tuning-card ${isWinner ? "winner" : ""}">
+            <div class="tuning-head">
+              <span class="tuning-name">${escapeHtml(mName)}</span>
+              ${isWinner ? `<span class="badge green">★ Selected Winner</span>` : `<span class="badge">RandomizedSearchCV</span>`}
+            </div>
+            <div class="tuning-sub">
+              <span>Candidates: <b>${spec.n_iter || "—"}</b></span>
+              <span>Tune Rows: <b>${spec.tune_rows ? Number(spec.tune_rows).toLocaleString() : "All (36,624)"}</b></span>
+              <span>Tune Time: <b>${fmtNum(row.TuneTimeSec, 1)}s</b></span>
+              <span>Final Fit: <b>${fmtNum(row.TrainTimeSec, 2)}s</b></span>
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Search Space</div>
+              ${renderSpaceRows(spec.space)}
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Best Configuration Found (CV MAE = ${fmtNum(row.CV_metric_mean, 3)})</div>
+              ${renderBestChips(bestParams)}
+            </div>
+          </div>
+        `;
+      });
+
+      if (lgbmHist) {
+        const lgbmBest = {};
+        ["n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "subsample", "colsample_bytree", "reg_alpha", "reg_lambda"].forEach((k) => {
+          if (lgbmHist[k] !== undefined && lgbmHist[k] !== null) lgbmBest[k] = lgbmHist[k];
+        });
+        regCards.push(`
+          <div class="tuning-card">
+            <div class="tuning-head">
+              <span class="tuning-name">LightGBM (Additional Model)</span>
+              <span class="badge purple">${escapeHtml(lgbmSs.search_method || "Optuna 30 trials")}</span>
+            </div>
+            <div class="tuning-sub">
+              <span>CV Folds: <b>${lgbmHist.CV_SPLITS || 5}</b></span>
+              <span>Best 5-Fold CV RMSE: <b>${fmtNum(lgbmHist.BestCV_RMSE, 3)}</b></span>
+              <span>Val MAE: <b>${fmtNum(lgbmHist.ValMAE, 3)}</b></span>
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Search Space (${escapeHtml(lgbmSs.optimization_metric || "5-fold CV RMSE")})</div>
+              ${renderSpaceRows(lgbmSs.space)}
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Best Optuna Configuration</div>
+              ${renderBestChips(lgbmBest)}
+            </div>
+          </div>
+        `);
+      }
+
+      $("regTuningWrap").innerHTML = `
+        <div class="protocol-strip">
+          <div><strong>Optimization Metric:</strong> ${regSs.cv_folds || 5}-fold KFold CV on training split only (<code>${escapeHtml(regSs.scoring || "neg_mean_absolute_error")}</code>)</div>
+          <div><strong>Selection Rule:</strong> ${escapeHtml(regMeta.selection_rule || "Lowest 5-fold CV MAE; ties broken by shorter training time.")}</div>
+        </div>
+        <div class="tuning-grid">${regCards.join("")}</div>
+      `;
       renderGallery("regGallery", data.regression.figures);
 
       // 3. Classification Tab
@@ -1995,6 +2214,8 @@
           { key: "ValidationF1", label: "Val F1", fmt: (v) => fmtNum(v, 4) },
           { key: "ValidationROCAUC", label: "Val ROC-AUC", fmt: (v) => fmtNum(v, 4) },
           { key: "DecisionThreshold", label: "Threshold", fmt: (v) => fmtNum(v, 3) },
+          { key: "CVWallTimeSeconds", label: "CV Time (s)", fmt: (v) => fmtNum(v, 1) },
+          { key: "ValidationFitTimeSeconds", label: "Fit (s)", fmt: (v) => fmtNum(v, 2) },
           { key: "TestAccuracy", label: "Test Acc", fmt: (v) => fmtNum(v, 4) },
           { key: "TestF1", label: "Test F1", fmt: (v) => fmtNum(v, 4) },
           { key: "TestROCAUC", label: "Test ROC-AUC", fmt: (v) => fmtNum(v, 4) },
@@ -2002,6 +2223,50 @@
         ],
         (r) => r.EvaluationSplit === "test"
       );
+
+      // 3b. Classification Tuning Search Spaces & Best Hyperparameters Card
+      const clsSs = data.classification.search_spaces || {};
+      const clsHandoff = (data.classification.handoff || {}).tuned_classifier || {};
+      const clsTunedRows = (data.classification.results || []).filter((r) => r.EvaluationSplit === "validation" && r.Configuration === "tuned");
+      const clsPrettyNames = {
+        logistic_regression: "Logistic Regression",
+        random_forest: "Random Forest",
+        hist_gradient_boosting: "HistGradientBoosting",
+      };
+      const clsCards = Object.entries(clsSs.models || {}).map(([mKey, spec]) => {
+        const row = clsTunedRows.find((r) => r.Model === mKey) || {};
+        const bestParams = safeJsonParse(row.BestParams);
+        const isWinner = clsHandoff.model_name === mKey;
+        return `
+          <div class="tuning-card ${isWinner ? "winner" : ""}">
+            <div class="tuning-head">
+              <span class="tuning-name">${escapeHtml(clsPrettyNames[mKey] || mKey)}</span>
+              ${isWinner ? `<span class="badge green">★ Selected Winner</span>` : `<span class="badge">${escapeHtml(clsSs.search_method || "RandomizedSearchCV")}</span>`}
+            </div>
+            <div class="tuning-sub">
+              <span>CV F1: <b>${fmtNum(row.CVF1Mean, 4)} ± ${fmtNum(row.CVF1Std, 4)}</b></span>
+              <span>Threshold: <b>${fmtNum(row.DecisionThreshold, 4)}</b></span>
+              <span>CV Wall Time: <b>${fmtNum(row.CVWallTimeSeconds, 1)}s</b></span>
+              <span>Fit Time: <b>${fmtNum(row.ValidationFitTimeSeconds, 2)}s</b></span>
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Search Space (n_iter=${spec.n_iter || 12})</div>
+              ${renderSpaceRows(spec.space)}
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Best Configuration Found</div>
+              ${renderBestChips(bestParams)}
+            </div>
+          </div>
+        `;
+      });
+      $("clsTuningWrap").innerHTML = `
+        <div class="protocol-strip">
+          <div><strong>Search Method &amp; Metric:</strong> ${escapeHtml(clsSs.search_method || "RandomizedSearchCV")} • ${escapeHtml(clsSs.optimization_metric || "Stratified 5-fold CV F1")}</div>
+          <div><strong>Selection Rule:</strong> ${escapeHtml(clsSs.selection_rule || "Highest mean Stratified 5-fold CV F1; ties broken by lower CV std, then shorter CV wall time.")}</div>
+        </div>
+        <div class="tuning-grid">${clsCards.join("")}</div>
+      `;
 
       const errTop = [...(data.classification.error_analysis || [])]
         .sort((a, b) => Math.abs((b.FalsePositiveMean || 0) - (b.FalseNegativeMean || 0)) - Math.abs((a.FalsePositiveMean || 0) - (a.FalseNegativeMean || 0)))
@@ -2062,6 +2327,8 @@
           { key: "smallest_cluster_pct", label: "Min Share %", fmt: (v) => fmtNum(v, 2) },
           { key: "noise_pct", label: "Noise %", fmt: (v) => fmtNum(v, 2) },
           { key: "stability_ari_mean", label: "5-Seed ARI", fmt: (v) => fmtNum(v, 4) },
+          { key: "fit_time_sec", label: "Fit (s)", fmt: (v) => fmtNum(v, 3) },
+          { key: "fit_scope", label: "Fit Scope" },
           { key: "valid", label: "Valid", fmt: (v) => v ? `<span class="badge green">Pass</span>` : `<span class="badge rose">Fail</span>` },
         ],
         (r) => r.algorithm === "K-Means" && r.version === "Tuned"
@@ -2069,6 +2336,45 @@
 
       const bc = data.clustering.best_configs || {};
       $("clusterRationale").innerHTML = `<strong style="color:var(--accent);">Selection Rationale:</strong> ${escapeHtml(bc.selection_rationale || "K-Means (k=5) selected for highest stability, lowest Davies-Bouldin index, and 5 actionable guest segments.")}`;
+
+      // 5b. Clustering Unsupervised Search Spaces & Best Configs Card
+      const clProto = bc.evaluation_protocol || {};
+      const clAlgos = bc.algorithms || {};
+      const clCards = Object.entries(clAlgos).map(([algoName, info]) => {
+        const isWinner = bc.deployed_algorithm === algoName;
+        const bm = info.baseline_metrics || {};
+        const tm = info.tuned_metrics || {};
+        return `
+          <div class="tuning-card ${isWinner ? "winner" : ""}">
+            <div class="tuning-head">
+              <span class="tuning-name">${escapeHtml(algoName)}</span>
+              ${isWinner ? `<span class="badge green">★ Deployed Model</span>` : tm.valid ? `<span class="badge">Valid Candidate</span>` : `<span class="badge rose">Failed Guardrail</span>`}
+            </div>
+            <div class="tuning-sub">
+              <span>Scope: <b>${escapeHtml(info.fit_scope || "—")}</b></span>
+              <span>Baseline Fit: <b>${fmtNum(bm.fit_time_sec, 3)}s</b></span>
+              <span>Tuned Fit: <b>${fmtNum(tm.fit_time_sec, 3)}s</b></span>
+              <span>5-Seed ARI: <b>${fmtNum(tm.stability_ari_mean, 4)}</b></span>
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Search Space</div>
+              ${renderSpaceRows(info.search_space)}
+            </div>
+            <div>
+              <div class="tuning-block-lbl">Baseline vs. Best Tuned Configuration</div>
+              <div class="muted" style="margin-bottom:6px; font-size:11.6px;">Baseline: <span class="mono">${escapeHtml(JSON.stringify(info.baseline_params || {}))}</span></div>
+              ${renderBestChips(info.best_params)}
+            </div>
+          </div>
+        `;
+      });
+      $("clusterTuningWrap").innerHTML = `
+        <div class="protocol-strip">
+          <div><strong>Unsupervised Guardrails:</strong> Target labels used in tuning = <b>${clProto.target_labels_used_in_tuning ? "YES" : "FALSE (Zero Leakage)"}</b> • Shared eval sample = <b>${(clProto.eval_sample_size || 10000).toLocaleString()}</b> • Min cluster share ≥ <b>${clProto.min_cluster_pct || 3.0}%</b> • Max noise ≤ <b>${clProto.max_noise_pct || 20.0}%</b></div>
+          <div><strong>Optimization Criteria:</strong> ${escapeHtml(clProto.selection_rule || "Maximize Silhouette among valid configs; tie-break within 0.02 by lowest Davies-Bouldin and highest Calinski-Harabasz.")}</div>
+        </div>
+        <div class="tuning-grid">${clCards.join("")}</div>
+      `;
 
       const segs = Object.values((data.clustering.descriptions || {}).segments || {}).sort((a, b) => a.cluster_id - b.cluster_id);
       $("personaGrid").innerHTML = segs.map((s) => {

@@ -246,11 +246,16 @@ def handle_tune_command(args: argparse.Namespace) -> None:
     if task in ("classification", "all"):
         cls_path = PROJECT_ROOT / "outputs" / "classification_results.csv"
         ho_path = PROJECT_ROOT / "outputs" / "classification_member1_handoff.json"
+        from src.classification.train import SEARCH_ITERATIONS as CLS_N_ITER, _model_specs as _cls_specs
+
         print("\n[Task B — Classification Tuning]")
+        print(f"  Search Spaces (RandomizedSearchCV, n_iter={CLS_N_ITER}, Stratified 5-fold CV F1):")
+        for m_name, spec in _cls_specs().items():
+            print(f"    - {m_name:23s}: {json.dumps(spec['params'])}")
         if cls_path.exists():
             df_cls = pd.read_csv(cls_path)
             tuned = df_cls[(df_cls["EvaluationSplit"] == "validation") & (df_cls["Configuration"].str.contains("tuned"))]
-            cols = ["Model", "Configuration", "CVF1Mean", "ValidationF1", "DecisionThreshold", "BestParams"]
+            cols = ["Model", "Configuration", "CVF1Mean", "ValidationF1", "DecisionThreshold", "CVWallTimeSeconds", "ValidationFitTimeSeconds", "BestParams"]
             print(tuned[cols].round(4).to_string(index=False))
         if ho_path.exists():
             ho = json.loads(ho_path.read_text(encoding="utf-8"))
