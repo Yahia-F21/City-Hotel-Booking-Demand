@@ -3,7 +3,7 @@
 Complete modular machine learning application built on the **City Hotel (`H2.csv`)** booking demand dataset (`79,330` bookings, `31` source variables), integrating **Task A (ADR Regression)**, **Task B (IsCanceled Classification)**, **PCA / LDA Dimensionality Reduction**, **Task C (Unsupervised Clustering)**, saved inference artifacts, and a unified CLI application (`main.py`).
 
 - **GitHub Repository:** https://github.com/Yahia-F21/City-Hotel-Booking-Demand
-- **Contributors (GitHub Accounts):** `Yahia-F21`, `AhmedHossam-exe`, `YoussefAhmed-cmd`, `Ahmed Hashem`
+- **Contributors (GitHub Accounts):** `Yahia-F21`, `AhmedHossam-exe`, `YoussefAhmed-cmd`, `Ahmed Hashem` ,  ` YassinBassem2006 `
 
 ---
 
