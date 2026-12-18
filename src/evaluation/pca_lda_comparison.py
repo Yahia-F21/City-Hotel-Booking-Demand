@@ -7,6 +7,22 @@ compared across Original, PCA (90% variance), and LDA (1 component) representati
 
 All dimensionality-reduction transformers (PCA and LDA) are fitted strictly on
 training data inside scikit-learn Pipelines (and inside CV folds) to prevent leakage.
+Representations compared (per model):
+    1. Original  - scaled features, no dimensionality reduction
+    2. PCA       - components kept to explain 90% of the variance
+    3. LDA       - a single discriminant component
+
+Evaluation:
+    Each configuration gets stratified K-fold cross-validation on the
+    training data (CV F1), then is scored on the validation and test
+    splits (F1, ROC-AUC, PR-AUC), plus fit time in seconds.
+
+Outputs:
+    - a results CSV (one row per model x representation)
+    - figures: pca_explained_variance.png and pca_lda_comparison.png
+
+Run directly with `python src/evaluation/pca_lda_comparison.py`
+or through `main.py`.
 """
 
 from __future__ import annotations
