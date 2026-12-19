@@ -3,6 +3,8 @@
 Loads the saved fitted classification preprocessor (`artifacts/classification_preprocessor.joblib`)
 and tuned classifier (`artifacts/classification_best.joblib`) without retraining,
 satisfying CSE382 Section 5 & Section 13.
+# --fast only rebuilds the saved preprocessor (artifacts/classification_preprocessor.joblib).
+# Without --fast, the classifier is trained first (src/classification/train.py).
 """
 
 from __future__ import annotations
