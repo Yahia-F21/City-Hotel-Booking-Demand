@@ -51,11 +51,13 @@ PREPROCESSOR_ARTIFACT_PATH = PROJECT_ROOT / "artifacts" / "classification_prepro
 HANDOFF_PATH = PROJECT_ROOT / "outputs" / "classification_member1_handoff.json"
 
 MONTHS = [
+    # Month names in order; a name's position gives its month number (1-12).
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ]
 
 SAMPLE_BOOKING: Dict[str, Any] = {
+    # Default value for every raw field; anything the caller leaves out is filled from here.
     "LeadTime": 45,
     "ArrivalDateYear": 2017,
     "ArrivalDateMonth": "August",
@@ -123,6 +125,7 @@ def booking_to_classification_frame(booking: Dict[str, Any]) -> pd.DataFrame:
     b.update({k: v for k, v in booking.items() if v is not None and str(v).strip() != ""})
 
     lead = max(0.0, float(b["LeadTime"]))
+    # Clean the raw numbers: no negatives, at least 1 night and at least 1 guest.
     year = int(b["ArrivalDateYear"])
     month_str = str(b["ArrivalDateMonth"]).strip().capitalize()
     if month_str not in MONTHS:
@@ -142,6 +145,7 @@ def booking_to_classification_frame(booking: Dict[str, Any]) -> pd.DataFrame:
     adr = max(0.0, float(b["ADR"]))
 
     agent_raw = str(b.get("Agent", "NULL")).strip()
+    # Agent and Company: empty or "NULL" values become 0 in the HasAgent / HasCompany flags.
     has_agent = int(agent_raw.upper() not in ("", "NULL", "NONE", "NAN"))
     agent_val = agent_raw if has_agent else "none"
 
@@ -149,6 +153,7 @@ def booking_to_classification_frame(booking: Dict[str, Any]) -> pd.DataFrame:
     has_company = int(comp_raw.upper() not in ("", "NULL", "NONE", "NAN"))
 
     row = {
+        # Engineered features, built the same way as in training (log, sin/cos month, totals).
         "LeadTime": float(np.log1p(lead)),
         "ArrivalDateYear": year,
         "MonthSin": float(np.sin(2 * np.pi * month_num / 12)),
@@ -181,6 +186,7 @@ def booking_to_classification_frame(booking: Dict[str, Any]) -> pd.DataFrame:
 
 
 @lru_cache(maxsize=1)
+# Cached: the model files are read from disk once, then reused for every prediction.
 def load_classification_artifacts() -> Dict[str, Any]:
     """Load saved classifier and preprocessor artifacts without retraining."""
     if not MODEL_ARTIFACT_PATH.exists():

@@ -6,6 +6,14 @@ low-latency real-time predictions across:
   - Task A: ADR Regression (XGBoost Tuned)
   - Task B: IsCanceled Classification (Random Forest Tuned + threshold 0.435)
   - Task C: Customer Segment Clustering (K-Means k=5)
+  
+Web addresses (API routes):
+  GET  /                              the GUI page (index.html)
+  GET  /api/health                    which saved model files exist and their size
+  POST /api/predict                   one booking -> ADR, cancellation and segment
+  GET  /api/overview                  saved tables, tuning configs and figures for the tabs
+  POST /api/artifacts/rebuild/{task}  quickly rebuild one saved model file
+  /outputs/...                        static plots saved by the experiments
 """
 
 from __future__ import annotations
@@ -51,6 +59,7 @@ _EDA_CACHE: Optional[Dict[str, Any]] = None
 
 
 def _df_to_clean_records(path: Path) -> List[Dict[str, Any]]:
+  """Read a saved CSV into a list of dicts for JSON (NaN becomes null); empty list if missing."""
     if not path.exists():
         return []
     df = pd.read_csv(path)
@@ -59,12 +68,14 @@ def _df_to_clean_records(path: Path) -> List[Dict[str, Any]]:
 
 
 def _read_json_safe(path: Path) -> Dict[str, Any]:
+  """Read a saved JSON file, or return an empty dict if it does not exist."""
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _artifact_status() -> List[Dict[str, Any]]:
+  """List each saved model file with whether it exists and its size in MB."""
     expected = [
         ("Regression Pipeline (XGBoost Tuned)", ARTIFACTS_DIR / "regression_best.joblib"),
         ("Classification Model (Random Forest Tuned)", ARTIFACTS_DIR / "classification_best.joblib"),
@@ -102,6 +113,7 @@ def _warm_all_artifacts() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+  """Runs once at server startup: preload the saved models, then serve requests."""
     _warm_all_artifacts()
     yield
 
@@ -118,6 +130,7 @@ if OUTPUTS_DIR.exists():
 
 
 class BookingRequest(BaseModel):
+  """One raw booking from the web form; the ge/le limits reject out-of-range values."""
     LeadTime: int = Field(45, ge=0, le=750)
     ArrivalDateYear: int = Field(2017, ge=2015, le=2030)
     ArrivalDateMonth: str = "August"
@@ -147,6 +160,7 @@ class BookingRequest(BaseModel):
 
 
 @app.get("/", response_class=HTMLResponse)
+# Home page: returns the single-page GUI (index.html).
 def serve_home() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
 
@@ -160,6 +174,7 @@ def get_health() -> Dict[str, Any]:
 
 
 @app.post("/api/predict")
+# Main prediction route: runs the saved models only, no retraining.
 def realtime_predict(req: BookingRequest) -> Dict[str, Any]:
     """Real-time prediction across Regression, Classification, and Clustering."""
     t0 = time.perf_counter()
@@ -170,11 +185,13 @@ def realtime_predict(req: BookingRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Total guests must be at least 1.")
 
     booking = req.model_dump(exclude={"UseCustomADR", "CustomADR"})
+  # Raw booking dict for the models; the custom-ADR options are only used by classification.
     month_names = [
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     ]
     if booking["ArrivalDateMonth"] in month_names:
+      # Clamp the day to the last day of the month (e.g. Feb 31 becomes Feb 28).
         m_num = month_names.index(booking["ArrivalDateMonth"]) + 1
         max_day = calendar.monthrange(int(booking["ArrivalDateYear"]), m_num)[1]
         if int(booking["ArrivalDateDayOfMonth"]) > max_day:
@@ -200,6 +217,7 @@ def realtime_predict(req: BookingRequest) -> Dict[str, Any]:
         # 3. Task C — Unsupervised Segment Assignment
         seg_res = assign_booking_segment(booking)
     except Exception as exc:
+      # Any model or input error is sent back to the page as an HTTP 400 message.
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -227,6 +245,7 @@ def realtime_predict(req: BookingRequest) -> Dict[str, Any]:
 
 
 @app.get("/api/overview")
+# Feeds the dashboard tabs: reads saved CSV/JSON results and figure paths (no training).
 def get_overview() -> Dict[str, Any]:
     """Return all saved dataset stats, comparison tables, tuning configs, and figure paths."""
     global _EDA_CACHE
@@ -361,6 +380,7 @@ def get_overview() -> Dict[str, Any]:
             "figures": _only_existing(cls_figs),
         },
         "pca_lda": {
+          # Part 1 results: regression PCA and classification PCA/LDA tables from outputs/.
             "regression_pca": _df_to_clean_records(OUTPUTS_DIR / "regression_pca_comparison.csv"),
             "classification_pca_lda": _df_to_clean_records(OUTPUTS_DIR / "classification_pca_lda_comparison.csv"),
             "figures": _only_existing(pca_lda_figs),
@@ -377,6 +397,7 @@ def get_overview() -> Dict[str, Any]:
 
 
 @app.post("/api/artifacts/rebuild/{task}")
+# Refits one saved inference file on demand (classification only rebuilds its preprocessor).
 def rebuild_artifact(task: str) -> Dict[str, Any]:
     """Fast-rebuild saved inference artifacts on demand from the GUI."""
     import joblib
