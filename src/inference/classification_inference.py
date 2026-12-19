@@ -13,6 +13,9 @@ How a raw booking becomes a prediction (no retraining):
     3. The columns are put in the same order the classifier was trained on.
     4. The saved classifier gives a cancellation probability, which is compared
        with the tuned decision threshold to give the final label.
+
+# --fast only rebuilds the saved preprocessor (artifacts/classification_preprocessor.joblib).
+# Without --fast, the classifier is trained first (src/classification/train.py).
 """
 
 from __future__ import annotations
