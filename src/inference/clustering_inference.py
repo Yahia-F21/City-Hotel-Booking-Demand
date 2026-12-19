@@ -3,6 +3,14 @@
 Loads the saved preprocessing + PCA pipeline (`artifacts/clustering_preprocessor.joblib`)
 and best deployable clustering model (`artifacts/clustering_best.joblib`) without
 retraining, satisfying CSE382 Section 5 & Section 13.
+
+How a raw booking becomes a customer segment (no retraining):
+    1. The saved preprocessor (cleaning, scaling, encoding and PCA, fitted on
+       the training data) turns the raw booking into a few PCA components.
+    2. The saved clustering model (the deployed algorithm) predicts the
+       cluster id from those components.
+    3. The cluster id is matched with the saved segment description
+       (name, summary, hotel recommendation) from segment_descriptions.json.
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from src.clustering.config import load_clustering_config, resolve_project_path
 
 
 @lru_cache(maxsize=2)
+# Cached: the saved files are read from disk once, then reused for every booking.
 def load_clustering_artifacts(config_path: Path | None = None) -> Dict[str, Any]:
     """Load saved preprocessor pipeline, trained clustering model, and segment metadata."""
     cfg = load_clustering_config(config_path)
@@ -31,6 +40,7 @@ def load_clustering_artifacts(config_path: Path | None = None) -> Dict[str, Any]
     output_dir = resolve_project_path(cfg["output_dir"])
 
     preproc_path = artifacts_dir / "clustering_preprocessor.joblib"
+    # Where the saved models (artifacts/) and the segment descriptions (outputs/) live.
     model_path = artifacts_dir / "clustering_best.joblib"
     desc_path = output_dir / "segment_descriptions.json"
     configs_path = output_dir / "best_configs.json"
@@ -47,6 +57,7 @@ def load_clustering_artifacts(config_path: Path | None = None) -> Dict[str, Any]
         )
 
     preprocessor = joblib.load(preproc_path)
+    # Load the saved preprocessor + PCA and the saved model; the descriptions are optional.
     model = joblib.load(model_path)
     descriptions = (
         json.loads(desc_path.read_text(encoding="utf-8"))
@@ -78,6 +89,7 @@ def assign_booking_segment(
     descriptions = bundle["descriptions"]
 
     df_one = pd.DataFrame([booking])
+    # Raw booking -> PCA components -> predicted cluster id.
     X_pca = preprocessor.transform(df_one)
     cluster_id = int(model.predict(X_pca)[0])
 
@@ -87,10 +99,12 @@ def assign_booking_segment(
     }
 
     if hasattr(model, "predict_proba"):
+        # Only some models (like GMM) can give a probability for each cluster.
         probs = model.predict_proba(X_pca)[0]
         result["cluster_probabilities"] = {str(i): round(float(p), 4) for i, p in enumerate(probs)}
 
     seg_info = descriptions.get("segments", {}).get(str(cluster_id))
+    # Attach the segment name, summary and recommendation; use a generic label if missing.
     if seg_info:
         result["segment_name"] = seg_info["name"]
         result["summary"] = seg_info["summary"]
