@@ -199,5 +199,30 @@ python -m unittest discover -s tests -p "test_*.py" -v   # Run all 21 regression
 ---
 
 ## Submission Note (CSE382 Section 17)
+## Part 1: PCA, LDA and the Application
+
+Part 1 was developed by Yassin Bassem (`YassinBassem2006`). Some of its original commits appear under another account because that work was done on a teammate's laptop.
+
+It answers two questions: does reducing the number of columns help the models, and how does a user reach the models without opening the code?
+
+**PCA / LDA experiment** (`src/evaluation/pca_lda_comparison.py`)
+- 2 classifiers (Logistic Regression and HistGradientBoosting) x 3 representations: Original, PCA (90% variance) and LDA (1 component).
+- PCA and LDA are fitted on training data only, inside scikit-learn Pipelines and CV folds, so there is no leakage.
+- Regression has its own comparison: Original vs. PCA (95% variance, 23 PCs).
+- Results: `outputs/classification_pca_lda_comparison.csv` and `outputs/regression_pca_comparison.csv`.
+
+**Application layer**
+- CLI: `main.py` (`evaluate`, `predict`, `gui` and the other commands).
+- Inference: `src/inference/classification_inference.py` and `src/inference/clustering_inference.py` (saved artifacts, zero retraining).
+- Web app: `src/web/server.py` (FastAPI) and `src/web/index.html`; tests in `tests/test_web_api.py`.
+- Full guide: [docs/part1_pca_lda_and_application.md](docs/part1_pca_lda_and_application.md)
+
+```bash
+python main.py evaluate --task pca_lda                  # show saved PCA/LDA tables
+python main.py evaluate --task pca_lda --run-pca-lda    # re-run the experiment
+python main.py gui                                      # start the web app
+```
+
+---
 - Keep all generated `artifacts/*.joblib` files locally for the live discussion/demonstration.
 - Exclude `artifacts/*.joblib` binary files from the submitted ZIP archive; regenerate them cleanly anytime using the commands above.
