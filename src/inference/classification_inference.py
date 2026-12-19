@@ -3,6 +3,17 @@
 Loads the saved fitted classification preprocessor (`artifacts/classification_preprocessor.joblib`)
 and tuned classifier (`artifacts/classification_best.joblib`) without retraining,
 satisfying CSE382 Section 5 & Section 13.
+
+How a raw booking becomes a prediction (no retraining):
+    1. booking_to_classification_frame() fills missing fields from SAMPLE_BOOKING,
+       cleans the values and builds the engineered features (log lead time,
+       month sin/cos, total nights, total guests, price estimate, ...).
+    2. The saved preprocessor (scaling + one-hot encoding, fitted on the
+       training rows only) turns that row into model-ready numbers.
+    3. The columns are put in the same order the classifier was trained on.
+    4. The saved classifier gives a cancellation probability, which is compared
+       with the tuned decision threshold to give the final label.
+
 # --fast only rebuilds the saved preprocessor (artifacts/classification_preprocessor.joblib).
 # Without --fast, the classifier is trained first (src/classification/train.py).
 """
