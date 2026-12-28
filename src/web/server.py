@@ -59,7 +59,7 @@ _EDA_CACHE: Optional[Dict[str, Any]] = None
 
 
 def _df_to_clean_records(path: Path) -> List[Dict[str, Any]]:
-  """Read a saved CSV into a list of dicts for JSON (NaN becomes null); empty list if missing."""
+    """Read a saved CSV into a list of dicts for JSON (NaN becomes null); empty list if missing."""
     if not path.exists():
         return []
     df = pd.read_csv(path)
@@ -68,14 +68,14 @@ def _df_to_clean_records(path: Path) -> List[Dict[str, Any]]:
 
 
 def _read_json_safe(path: Path) -> Dict[str, Any]:
-  """Read a saved JSON file, or return an empty dict if it does not exist."""
+    """Read a saved JSON file, or return an empty dict if it does not exist."""
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _artifact_status() -> List[Dict[str, Any]]:
-  """List each saved model file with whether it exists and its size in MB."""
+    """List each saved model file with whether it exists and its size in MB."""
     expected = [
         ("Regression Pipeline (XGBoost Tuned)", ARTIFACTS_DIR / "regression_best.joblib"),
         ("Classification Model (Random Forest Tuned)", ARTIFACTS_DIR / "classification_best.joblib"),
@@ -113,7 +113,7 @@ def _warm_all_artifacts() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-  """Runs once at server startup: preload the saved models, then serve requests."""
+    """Runs once at server startup: preload the saved models, then serve requests."""
     _warm_all_artifacts()
     yield
 
@@ -130,7 +130,7 @@ if OUTPUTS_DIR.exists():
 
 
 class BookingRequest(BaseModel):
-  """One raw booking from the web form; the ge/le limits reject out-of-range values."""
+    """One raw booking from the web form; the ge/le limits reject out-of-range values."""
     LeadTime: int = Field(45, ge=0, le=750)
     ArrivalDateYear: int = Field(2017, ge=2015, le=2030)
     ArrivalDateMonth: str = "August"
