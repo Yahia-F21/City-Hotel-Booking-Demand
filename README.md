@@ -1,228 +1,189 @@
-# City Hotel Booking Demand — End-to-End Machine Learning System (CSE382)
+# City Hotel Booking Demand - End-to-End Machine Learning System
 
-Complete modular machine learning application built on the **City Hotel (`H2.csv`)** booking demand dataset (`79,330` bookings, `31` source variables), integrating **Task A (ADR Regression)**, **Task B (IsCanceled Classification)**, **PCA / LDA Dimensionality Reduction (Section 9)**, **Task C (Unsupervised Customer Segmentation)**, saved `.joblib` inference artifacts, a unified CLI (`main.py`), and a real-time **FastAPI Web GUI (`app.py` / `main.py gui`)**.
+Predicts what a hotel booking is worth, how likely it is to be cancelled, and which kind of guest
+made it, from the booking details alone. Built on the City Hotel dataset (`H2.csv`, 79,330 bookings,
+31 columns) for CSE382 Machine Learning at Ain Shams University.
 
-- **GitHub Repository:** https://github.com/Yahia-F21/City-Hotel-Booking-Demand
-- **Contributors (GitHub Accounts):** `Yahia-F21`, `AhmedHossam-exe`, `YoussefAhmed-cmd`, `Ahmed Hashem`, `YassinBassem2006`
+Three trained models sit behind one FastAPI web app. Move a slider, get the nightly rate, a
+cancellation probability and the guest segment in roughly 35-75 ms. The saved `.joblib` artifacts
+load once at startup, so nothing is retrained at prediction time.
 
----
+![ML Studio demo](docs/demo/mlstudio-demo.gif)
 
-## Interactive Web GUI & Real-Time Predictions (ML Studio)
+[Full 58-second walkthrough (MP4, 1280x800)](docs/demo/mlstudio-demo.mp4)
 
-Launch the self-contained FastAPI web interface (loads all 5 saved `.joblib` artifacts once at startup with **zero retraining** and streams live predictions in **~50–75 ms** as you adjust any slider or dropdown):
+## What it does
 
-```bash
-python main.py gui
-# or equivalently:
-python app.py
-```
+| | Task | Question it answers | Model shipped |
+|---|---|---|---|
+| **A** | ADR regression | What nightly rate will this booking get? | XGBoost, tuned |
+| **B** | Cancellation classification | Will this booking be cancelled? | Random Forest, tuned, threshold 0.435 |
+| **C** | Guest segmentation | Which guest segment does it belong to? | K-Means, k = 5 |
 
-Open **http://127.0.0.1:8000** (opens automatically unless `--no-browser` is passed).
+All three predict at booking creation, before arrival and before any status change. Every
+post-booking column is excluded from the inputs: `ReservationStatus`, `ReservationStatusDate`,
+`BookingChanges`, `DaysInWaitingList`, `AssignedRoomType`, and anything derived from `ADR`
+(`EstTotalPrice`). The excluded list is written out in `artifacts/regression_meta.json`.
 
-### GUI Showcase
+A separate experiment (`src/evaluation/pca_lda_comparison.py`) checks whether compression helps:
+original features beat both PCA (90% variance) and LDA (1 component) for the tree models, while a
+single LDA component keeps about 99.6% of logistic regression's F1. Results in
+`outputs/classification_pca_lda_comparison.csv` and `outputs/regression_pca_comparison.csv`.
 
-#### 1. Real-Time Multi-Task Predictor (Live ADR, Cancellation Risk & Customer Segment)
-Every slider, dropdown, or quick guest preset updates **Task A (Predicted ADR & Est. Stay Revenue)**, **Task B (Cancellation Probability Gauge with 43.5% Threshold)**, and **Task C (Customer Segment & Hotel Action)** in real time — plus supports a custom quoted-ADR what-if override and Dark/Light themes.
+## Results
 
-![Real-Time Multi-Task Predictor](docs/screenshots/gui_realtime_predictor.png)
+| Task | Model | Test metrics | Source file |
+|---|---|---|---|
+| ADR regression | XGBoost (tuned, 800 trees, depth 10) | **MAE €7.87** · RMSE €14.18 · R² 0.8706 | `artifacts/regression_meta.json` |
+| Cancellation | Random Forest (tuned, threshold 0.435) | **F1 0.7095** · ROC-AUC 0.8902 · PR-AUC 0.7883 · accuracy 79.46% | `outputs/classification_results.csv` |
+| Segmentation | K-Means (k = 5, n_init 30) | **Silhouette 0.2408** · Davies-Bouldin 1.3172 · Calinski-Harabasz 2370 · 5-seed ARI 0.994 | `outputs/clustering/clustering_comparison.csv` |
 
-#### 2. Live What-If Scenario & High-Risk Cancellation Alert
-Switching to a high-risk group booking (`LeadTime = 195d`, `Non Refund`, `Groups`) instantly updates the animated gauge (`99.3% Likely to Cancel`), switches the assigned persona (`Cluster 2 — Advance Standard Leisure Stays`), and appends to the **Live What-If Comparison Log**.
+Two files disagree slightly on the regression numbers: `artifacts/regression_meta.json` records MAE
+7.8674, RMSE 14.1758, R² 0.8706 for the model saved in `artifacts/`, while
+`outputs/regression_results.csv` records MAE 7.8566, RMSE 14.1632, R² 0.8708 from a separate
+evaluation pass of the same tuned configuration. This README quotes the meta file, because that is
+the artifact the app loads.
 
-![Live What-If High-Risk Scenario](docs/screenshots/gui_whatif_high_risk.png)
+For context, the tuned XGBoost beats the linear reference (MAE €18.36) and tuned Random Forest
+(MAE €8.31) on the same test split; the full comparison, including KNN, PCA variants and a LightGBM
+Optuna run, is in `outputs/regression_results.csv` and `outputs/regression_lgbm_comparison.csv`.
 
-#### 3. Task A — Regression Comparison & Hyperparameter Search Spaces
-Displays baseline vs. tuned models (`LinearRegression`, `KNN`, `RandomForest`, `XGBoost`, PCA, and `LightGBM Optuna`), training & tuning times, and documented search spaces / best configurations.
+### Guest segments found by K-Means
 
-![Regression Comparison Tab](docs/screenshots/gui_regression_tab.png)
+Post-hoc profiling only: `ADR`, `IsCanceled` and `PreviousCancellations` are never used as clustering
+inputs. Source: `outputs/clustering/cluster_profiles.csv`.
 
-#### 4. Task B — Classification Comparison, Fit Times & Search Spaces
-Shows Stratified 5-fold CV F1, validation/test metrics, Country sensitivity audit, decision threshold tuning (`0.4350`), CV/fit times, and full hyperparameter search spaces.
+| # | Segment | Share | Median lead / nights | Median ADR | Cancel rate |
+|---|---|---|---|---|---|
+| 0 | Family & Large-Party Stays | 11.9% | 76 d / 3 n | €154 | 43.3% |
+| 1 | High-Engagement Custom Planners | 13.9% | 69 d / 3 n | €118 | 21.6% |
+| 2 | Advance Standard Leisure Stays | 41.2% | 89 d / 4 n | €97 | 36.7% |
+| 3 | Last-Minute Weekday & Business Stays | 21.5% | 8 d / 1 n | €98 | 20.3% |
+| 4 | Short-Notice Weekend Getaways | 11.6% | 16 d / 2 n | €99 | 22.4% |
 
-![Classification Comparison and Search Spaces Tab](docs/screenshots/gui_classification_tab.png)
+## The app
 
-#### 5. Task C — 3-Algorithm Unsupervised Clustering & Search Spaces
-Compares **K-Means**, **Agglomerative**, and **GMM** (baseline vs. tuned, all passing unsupervised guardrails with `target_labels_used_in_tuning = FALSE`), alongside search spaces, 5-seed ARI stability, and fit times.
+`python main.py gui` starts a self-contained FastAPI server (`src/web/server.py`) that serves the
+interface in `src/web/index.html` and the JSON API behind it. No CDN, no build step.
 
-![Clustering 3-Algorithm Comparison and Search Spaces Tab](docs/screenshots/gui_clustering_tab.png)
+**Real-time predictor.** Every slider and preset re-runs all three models. The what-if log keeps the
+scenarios you tried so you can compare them.
 
-#### 6. Discovered Guest Personas & Actionable Hotel Strategies
-Profiles all 5 segments discovered by **K-Means (`k = 5`)** with post-hoc ADR and cancellation outcomes (strictly excluded from clustering inputs) and tailored hotel recommendations.
+![Real-time multi-task predictor](docs/screenshots/gui_realtime_predictor.png)
 
-![Discovered Customer Segments](docs/screenshots/gui_clustering_personas.png)
+**High-risk scenario.** A group booking with 195 days of lead time and a non-refundable deposit
+lands at 99.3% cancellation probability, above the tuned 43.5% threshold.
 
-#### 7. Saved Artifact Manager (Zero Retraining on Startup)
-Inspects all 5 preloaded `.joblib` artifacts with file sizes and provides one-click local rebuild controls.
+![High-risk scenario](docs/screenshots/gui_whatif_high_risk.png)
 
-![Saved Artifact Manager Modal](docs/screenshots/gui_artifacts_modal.png)
+**Regression tab.** Baseline vs tuned comparison, the LightGBM side experiment, and the actual search
+spaces and winning configurations.
 
----
+![Regression tab](docs/screenshots/gui_regression_tab.png)
 
-## Project Architecture
+**Classification tab.** Validation and test metrics, the threshold sweep, and the error analysis that
+separates false positives from false negatives.
+
+![Classification tab](docs/screenshots/gui_classification_tab.png)
+
+**Clustering tab.** All three algorithms against the unsupervised guardrails (no target labels in
+tuning, minimum cluster share, maximum noise, 5-seed stability).
+
+![Clustering tab](docs/screenshots/gui_clustering_tab.png)
+
+**Discovered segments**, each with the hotel action it implies.
+
+![Guest segments](docs/screenshots/gui_clustering_personas.png)
+
+**PCA and LDA (Section 9).** Original vs PCA vs LDA for both classifiers, and original vs PCA for
+regression.
+
+![PCA and LDA tab](docs/screenshots/gui_pca_lda.png)
+
+**Dataset and EDA.** Profile of `H2.csv` plus the saved EDA figures.
+
+![Dataset and EDA tab](docs/screenshots/gui_eda.png)
+
+**Artifact manager.** The five `.joblib` files the app loads at startup, with sizes and rebuild
+buttons.
+
+![Artifact manager](docs/screenshots/gui_artifacts_modal.png)
+
+## Pipeline
+
+1. **Clean.** 79,330 raw bookings, 25,902 exact duplicates removed, missing values imputed, `ADR`
+   outliers at or above €1,000 dropped, leakage columns dropped. 53,042 rows remain.
+2. **Engineer.** Arrival date becomes days since the first arrival; lead time and previous-booking
+   counts are `log1p`; guest, night and parking counts are derived. Categorical levels below 1% of
+   rows collapse into an `infrequent` bucket, which turns 378 raw levels into 53 columns and 67
+   encoded features for regression.
+3. **Split.** 70 / 15 / 15 train / validation / test (36,624 / 7,848 / 7,848 rows). Scaling and
+   one-hot encoding are fitted inside the training split only.
+4. **Tune.** RandomizedSearchCV over 5-fold CV on the training split; classification also tunes its
+   decision threshold on validation; clustering is tuned on unsupervised criteria only (silhouette,
+   Davies-Bouldin, Calinski-Harabasz) with stability across five seeds.
+5. **Serve.** The winning pipelines are saved to `artifacts/` and loaded by the API, the CLI and the
+   GUI. The test split is scored once, in `src/regression/run_test_set.py`.
+
+## Project structure
 
 ```text
-City-Hotel-Booking-Demand/
-├── README.md
-├── requirements.txt
-├── config.yaml                 # Centralized project config (Tasks A, B, C)
-├── main.py                     # Unified end-to-end CLI application
-├── app.py                      # Direct launcher for the FastAPI Web GUI
+├── main.py                    unified CLI (gui, analyze, evaluate, tune, predict, cluster, train)
+├── app.py                     launcher for the web GUI
+├── config.yaml                paths, split ratios, search spaces, selected models
 ├── src/
-│   ├── data/
-│   │   ├── H2.csv              # City Hotel dataset only (no H1 merge)
-│   │   └── output data/        # Prepared splits & aligned original rows
-│   ├── preprocessing/
-│   │   ├── EDAploting.ipynb
-│   │   ├── preprocessing_regression.py
-│   │   ├── preprocessing_classification.py
-│   │   └── preprocessing_clustering.py
-│   ├── features/
-│   │   └── clustering_features.py
-│   ├── regression/
-│   │   ├── common.py, data.py, features.py, features_added.py, models.py
-│   │   ├── train.py, train_baseline.py, tune.py, run_test_set.py, plots.py
-│   │   ├── predict.py, regression_baseline.py, lightgbm_baseline.py
-│   │   └── sample_booking.json, search_spaces.json
-│   ├── classification/
-│   │   ├── data.py, baseline.py, train.py
-│   ├── clustering/
-│   │   ├── config.py, evaluation.py, algorithms.py
-│   │   └── run_clustering.py, interpret.py, kmeans_baseline_m1.py
-│   ├── tuning/
-│   │   └── lightgbm_tuning.py
-│   ├── evaluation/
-│   │   └── pca_lda_comparison.py
-│   ├── inference/
-│   │   ├── classification_inference.py
-│   │   └── clustering_inference.py
-│   └── web/
-│       ├── server.py           # FastAPI real-time inference & analytics API
-│       └── index.html          # Self-contained interactive GUI (zero CDN)
-├── artifacts/                  # Saved preprocessors & models (keep locally for demo; exclude .joblib from ZIP)
-├── outputs/                    # Comparison CSVs, tuning logs, EDA & model figures
+│   ├── preprocessing/         three preprocessing scripts + EDA notebook
+│   ├── regression/            training, tuning, test-set scoring, inference
+│   ├── classification/        training, tuning, baseline
+│   ├── clustering/            algorithms, evaluation, interpretation
+│   ├── evaluation/            PCA / LDA comparison
+│   ├── inference/             artifact-backed prediction for classification and clustering
+│   └── web/                   FastAPI server + single-page interface
+├── artifacts/                 saved preprocessors and models (not needed in the ZIP)
+├── outputs/                   comparison CSVs, tuning logs, EDA and model figures
 ├── docs/
-│   ├── classification_findings.md
-│   └── screenshots/            # Live GUI screenshots embedded in this README
-└── tests/
-    ├── test_regression.py      # 15 regression, leakage & artifact unit tests
-    └── test_web_api.py         # 6 FastAPI real-time GUI & overview tests
+│   ├── demo/                  demo.mp4 and demo.gif
+│   ├── screenshots/           the images above
+│   └── classification_findings.md
+└── tests/                     regression, leakage and web API tests
 ```
 
----
-
-## Environment Setup
-
-1. Create and activate a Python 3.12+ virtual environment.
-2. Install all dependencies:
+## Run it
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+
+python main.py gui            # http://127.0.0.1:8000
 ```
 
-3. Ensure the City Hotel dataset is located at `src/data/H2.csv`.
+The artifacts were built with scikit-learn 1.8. Loading them under another scikit-learn version
+prints a version warning but predictions still work. To rebuild them from the saved best
+parameters:
 
----
-
-## Exact CLI Commands (`main.py`)
-
-All tasks can be inspected, evaluated, trained, tuned, and used for live predictions directly from the project root without opening source code or notebooks:
-
-### 1. Launch Interactive Web GUI
 ```bash
-python main.py gui                              # Launch on http://127.0.0.1:8000 and open browser
-python main.py gui --port 8000 --no-browser     # Launch headless / custom port
-python app.py                                   # Equivalent standalone launcher
+python main.py train --task regression --fast
+python main.py train --task classification --fast
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-### 2. Dataset Analysis & EDA
-```bash
-python main.py analyze
-```
+Without the GUI:
 
-### 3. Model Comparison & PCA / LDA Evaluation (Instant, Saved Outputs)
 ```bash
-python main.py evaluate --task all                      # Regression, Classification, PCA/LDA, and Clustering tables
-python main.py evaluate --task regression
-python main.py evaluate --task classification
-python main.py evaluate --task clustering
-python main.py evaluate --task pca_lda                  # View Original vs. PCA vs. LDA comparisons
-python main.py evaluate --task pca_lda --run-pca-lda    # Re-run Classification PCA/LDA experiment
-```
-
-### 4. Hyperparameter Tuning Inspection / Execution (Sections 11 & 12)
-```bash
-python main.py tune --task all                          # Inspect search spaces, fit times & best configs (no retraining)
-python main.py tune --task regression --run             # Re-run Regression RandomizedSearchCV tuning
-python main.py tune --task regression --model lightgbm --run   # Re-run LightGBM Optuna tuning
-python main.py tune --task classification --run
-python main.py tune --task clustering --run
-```
-
-### 5. Live Predictions Using Saved Artifacts (Zero Retraining)
-```bash
-# All 3 tasks together on one booking (ADR + Cancellation Risk + Customer Segment)
 python main.py predict --task all --input src/regression/sample_booking.json
-python main.py predict --task all --interactive
-
-# Individual task predictions
-python main.py predict --task regression --input src/regression/sample_booking.json
-python main.py predict --task classification --input src/regression/sample_booking.json
-python main.py predict --task clustering --input src/regression/sample_booking.json
+python main.py evaluate --task all
+python main.py cluster --view
 ```
 
-### 6. Task C — Clustering Commands
-```bash
-python main.py cluster --prepare              # Build clustering data, PCA scree plot & preprocessor artifact
-python main.py cluster --algorithm all        # Run all 3 algorithms (K-Means, Agglomerative, GMM), plots & interpretation
-python main.py cluster --algorithm kmeans     # Run a single algorithm (kmeans | agglomerative | gmm)
-python main.py cluster --view                 # View saved comparison, configs & segment profiles
-python main.py cluster --assign               # Interactive segment assignment using saved artifacts
-```
+## Team
 
-### 7. Fast-Rebuild Local Inference Artifacts & Run Tests
-```bash
-python main.py train --task regression --fast       # Rebuild artifacts/regression_best.joblib from saved best params
-python main.py train --task classification --fast   # Rebuild artifacts/classification_preprocessor.joblib
-python -m unittest discover -s tests -p "test_*.py" -v   # Run all 21 regression, leakage & GUI API unit tests
-```
+CSE382 Machine Learning, Ain Shams University, Faculty of Engineering. Submitted to Prof. Mahmoud
+Khalil.
 
----
-
-## Summary of Selected Models
-
-| Task | Models Evaluated (Baseline vs. Tuned) | Selected Deployed Model | Key Test / Evaluation Results |
-|---|---|---|---|
-| **Task A — Regression (`ADR`)** | LinearRegression, KNN, RandomForest, XGBoost, LightGBM (Optuna) + PCA comparison (23 PCs = 95.2% var) | **XGBoost (Tuned)** | Test **MAE = 7.87**, **RMSE = 14.18**, **R² = 0.8706** (Fit: `4.37s`) |
-| **Task B — Classification (`IsCanceled`)** | LogisticRegression, RandomForest, HistGradientBoosting (+ Country sensitivity + Original vs. PCA vs. LDA) | **Random Forest (Tuned, threshold = 0.435)** | Test **Accuracy = 79.46%**, **F1 = 0.7095**, **ROC-AUC = 0.8902**, **PR-AUC = 0.7883** (Fit: `92.98s`) |
-| **Task C — Clustering (Unsupervised)** | K-Means (full), Agglomerative (10k + dendrogram), GMM (full + BIC) — all passing guardrails | **K-Means (Tuned, k = 5)** | **Silhouette = 0.2408**, **DB = 1.3172**, **CH = 2370.0**, **5-Seed ARI = 0.9940** (Fit: `0.586s`); 5 segments separating unseen ADR (€97–€154) & cancel rate (20%–43%) |
-
----
-
-## Submission Note (CSE382 Section 17)
-## Part 1: PCA, LDA and the Application
-
-Part 1 was developed by Yassin Bassem (`YassinBassem2006`). Some of its original commits appear under another account because that work was done on a teammate's laptop.
-
-It answers two questions: does reducing the number of columns help the models, and how does a user reach the models without opening the code?
-
-**PCA / LDA experiment** (`src/evaluation/pca_lda_comparison.py`)
-- 2 classifiers (Logistic Regression and HistGradientBoosting) x 3 representations: Original, PCA (90% variance) and LDA (1 component).
-- PCA and LDA are fitted on training data only, inside scikit-learn Pipelines and CV folds, so there is no leakage.
-- Regression has its own comparison: Original vs. PCA (95% variance, 23 PCs).
-- Results: `outputs/classification_pca_lda_comparison.csv` and `outputs/regression_pca_comparison.csv`.
-
-**Application layer**
-- CLI: `main.py` (`evaluate`, `predict`, `gui` and the other commands).
-- Inference: `src/inference/classification_inference.py` and `src/inference/clustering_inference.py` (saved artifacts, zero retraining).
-- Web app: `src/web/server.py` (FastAPI) and `src/web/index.html`; tests in `tests/test_web_api.py`.
-- Full guide: [docs/part1_pca_lda_and_application.md](docs/part1_pca_lda_and_application.md)
-
-```bash
-python main.py evaluate --task pca_lda                  # show saved PCA/LDA tables
-python main.py evaluate --task pca_lda --run-pca-lda    # re-run the experiment
-python main.py gui                                      # start the web app
-```
-
----
-- Keep all generated `artifacts/*.joblib` files locally for the live discussion/demonstration.
-- Exclude `artifacts/*.joblib` binary files from the submitted ZIP archive; regenerate them cleanly anytime using the commands above.
+| Name | GitHub |
+|---|---|
+| Yahia Hash | [Yahia-F21](https://github.com/Yahia-F21) |
+| Ahmed Hossam Khalil | [AhmedHossam-exe](https://github.com/AhmedHossam-exe) |
+| Youssef Ahmed | [YoussefAhmed-cmd](https://github.com/YoussefAhmed-cmd) |
+| Ahmed Hashem | [ahmedhashem165](https://github.com/ahmedhashem165) |
+| Yassin Bassam | [YassinBassem2006](https://github.com/YassinBassem2006) |
